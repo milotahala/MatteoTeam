@@ -4412,6 +4412,20 @@ ${lastHoursPayload.details.join("\n")}`;
     let haccpLoadId = 0;
     let haccpLoadedDate = "";
 
+    async function readHaccpDay(date){
+      let timer;
+      try{
+        return await Promise.race([
+          getDoc(doc(db, "haccpDaily", date)),
+          new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error("HACCP download timed out")), 12000);
+          })
+        ]);
+      }finally{
+        clearTimeout(timer);
+      }
+    }
+
     async function loadHaccp(){
       const profile = currentProfile;
       if(!profile) return;
@@ -4428,7 +4442,7 @@ ${lastHoursPayload.details.join("\n")}`;
       saveButton.disabled = true;
 
       try{
-        const snap = await getDoc(doc(db,"haccpDaily",date));
+        const snap = await readHaccpDay(date);
         if(loadId !== haccpLoadId || currentProfile !== profile) return;
         renderHaccpSections(snap.exists() ? snap.data() : {});
         haccpLoadedDate = date;
