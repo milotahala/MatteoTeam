@@ -4627,38 +4627,7 @@ ${lastHoursPayload.details.join("\n")}`;
           if(index) doc.addPage();
           addHaccpPdfTable(doc,key,rows,month);
         });
-        const title="HACCP Monatsbericht";
-        const file=new File([doc.output("blob")],`HACCP Monatsbericht - ${month}.pdf`,{type:"application/pdf"});
-        const pdfUrl=URL.createObjectURL(file);
-        w.document.open();
-        w.document.write(`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>HACCP Monatsbericht</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:16px system-ui,sans-serif;margin:24px}button,a{font:inherit;display:block;margin:12px 0;padding:10px;width:fit-content}</style></head><body><h1>HACCP Monatsbericht</h1><button id="share" type="button" hidden>PDF teilen</button><a id="open">PDF öffnen / drucken</a><a id="download">PDF speichern</a><p id="status" role="status"></p></body></html>`);
-        w.document.close();
-        const open=w.document.getElementById("open");
-        open.href=pdfUrl;
-        const download=w.document.getElementById("download");
-        download.href=pdfUrl;
-        download.download=file.name;
-        const share=w.document.getElementById("share");
-        const status=w.document.getElementById("status");
-        const shareData={title,files:[file]};
-        if(w.navigator.share && w.navigator.canShare?.({files:[file]})){
-          share.hidden=false;
-          share.addEventListener("click",async ()=>{
-            status.textContent="";
-            try{
-              await w.navigator.share(shareData);
-            }catch(err){
-              if(err?.name!=="AbortError") status.textContent="Bitte das PDF speichern und in der E-Mail anhängen.";
-            }
-          });
-        }else{
-          status.textContent="Zum Versenden das PDF speichern und in der E-Mail anhängen.";
-        }
-        const reportWindowCheck=setInterval(()=>{
-          if(!w.closed) return;
-          clearInterval(reportWindowCheck);
-          URL.revokeObjectURL(pdfUrl);
-        },1000);
+        showMonthlyReportPdf(w,doc,"HACCP Monatsbericht",month);
       }catch(err){
         console.error("HACCP print error",err);
         if(w.closed) return;
@@ -4666,6 +4635,40 @@ ${lastHoursPayload.details.join("\n")}`;
         w.document.write(`<html><body style="font-family:Arial,sans-serif;padding:24px"><h2>Bericht konnte nicht geladen werden.</h2><p>Bitte zurückgehen und erneut versuchen.</p><button onclick="window.close()">Zurück</button></body></html>`);
         w.document.close();
       }
+    }
+
+    function showMonthlyReportPdf(w,doc,title,month){
+      const file=new File([doc.output("blob")],`${title} - ${month}.pdf`,{type:"application/pdf"});
+      const pdfUrl=URL.createObjectURL(file);
+      w.document.open();
+      w.document.write(`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>${htmlEscape(title)}</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:16px system-ui,sans-serif;margin:24px}button,a{font:inherit;display:block;margin:12px 0;padding:10px;width:fit-content}</style></head><body><h1>${htmlEscape(title)}</h1><button id="share" type="button" hidden>PDF teilen</button><a id="open">PDF öffnen / drucken</a><a id="download">PDF speichern</a><p id="status" role="status"></p></body></html>`);
+      w.document.close();
+      const open=w.document.getElementById("open");
+      open.href=pdfUrl;
+      const download=w.document.getElementById("download");
+      download.href=pdfUrl;
+      download.download=file.name;
+      const share=w.document.getElementById("share");
+      const status=w.document.getElementById("status");
+      const shareData={title,files:[file]};
+      if(w.navigator.share && w.navigator.canShare?.({files:[file]})){
+        share.hidden=false;
+        share.addEventListener("click",async ()=>{
+          status.textContent="";
+          try{
+            await w.navigator.share(shareData);
+          }catch(err){
+            if(err?.name!=="AbortError") status.textContent="Bitte das PDF speichern und in der E-Mail anhängen.";
+          }
+        });
+      }else{
+        status.textContent="Zum Versenden das PDF speichern und in der E-Mail anhängen.";
+      }
+      const reportWindowCheck=setInterval(()=>{
+        if(!w.closed) return;
+        clearInterval(reportWindowCheck);
+        URL.revokeObjectURL(pdfUrl);
+      },1000);
     }
 
     async function submitUrlaub(){
@@ -5018,60 +5021,47 @@ bruchCache.sort((a, b) => {
 `).join("");
     }
 
-    async function printMonthBruch(){
+    function printMonthBruch(){
       if(!isAdmin()) return showMsg("Nur Admin.");
       const month = $("bruchMonth").value || monthStr();
+      const sector = $("bruchSector").value;
       const rows = bruchVisibleRows().filter(x => (x.date || "").startsWith(month)).sort((a,b)=> (a.date || "").localeCompare(b.date || ""));
-
-      let html = `<html><head><title>Bruchliste ${month}</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
-        @page{size:A4 portrait;margin:10mm}
-        *{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0;color:#111}
-        .toolbar{position:sticky;top:0;z-index:2;display:flex;gap:10px;padding:12px;background:#0b1727}
-        .toolbar button{border:0;border-radius:9px;padding:11px 16px;font-size:16px;font-weight:bold;cursor:pointer}
-        .back{background:#e5e7eb;color:#111}.print{background:#22b873;color:#04150e}
-        .sheet{padding:12px}
-        h2{font-size:14px;line-height:1.25;margin:0 0 10px}
-        table{width:100%;border-collapse:collapse;table-layout:fixed}
-        th,td{border:1px solid #ccc;padding:3px 4px;text-align:left;font-size:10px;line-height:1.2;vertical-align:middle;overflow-wrap:break-word}
-        th:nth-child(1){width:16%}th:nth-child(2){width:26%}th:nth-child(3){width:12%}th:nth-child(4){width:25%}th:nth-child(5){width:21%}
-        thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}
-        th{background:#f4f4f4}
-        tbody td:nth-child(1),tbody td:nth-child(3){white-space:nowrap}
-        @media print{.toolbar{display:none}.sheet{padding:0}}
-      </style></head><body>
-      <div class="toolbar"><button class="back" onclick="if(window.opener)window.opener.focus();window.close()">← Zurück</button><button class="print" onclick="window.print()">Drucken / Als PDF speichern</button></div>
-      <div class="sheet">
-      <h2>Pizzeria Ristorante Matteo GmbH – Bruchliste ${month} · ${htmlEscape($("bruchSector").value)}</h2>
-      <table><thead><tr><th>Datum</th><th>Produkt</th><th>Menge</th><th>Grund</th><th>Von</th></tr></thead><tbody>`;
-
-      rows.forEach(r => {
-        html += `<tr>
-          <td>${htmlEscape(r.date || "")}</td>
-          <td>${htmlEscape(r.product || "")}</td>
-          <td>${formatBruchQty(r.qty,r.unit)}</td>
-          <td>${htmlEscape(r.reason || "")}</td>
-         <td>${htmlEscape(r.byName || "-")}</td>
-        </tr>`;
-      });
-
-      html += `</tbody></table></div></body></html>`;
+      const title = "Bruchliste Monatsbericht";
       const w = window.open("", "_blank");
       if(!w) return showMsg("Das Druckfenster wurde blockiert. Bitte Pop-ups für diese Seite erlauben.");
-      w.document.write(html);
-      w.document.close();
-      // Match every body row to the tallest natural row without clipping text.
-      const alignBruchRows = () => {
-        const reportRows = [...w.document.querySelectorAll("tbody tr")];
-        reportRows.forEach(row => { row.style.height = ""; });
-        const rowHeight = Math.max(0, ...reportRows.map(row => row.getBoundingClientRect().height));
-        reportRows.forEach(row => { row.style.height = Math.ceil(rowHeight) + "px"; });
-      };
-      alignBruchRows();
-      w.addEventListener("resize", alignBruchRows);
-      w.addEventListener("beforeprint", alignBruchRows);
-      w.addEventListener("afterprint", alignBruchRows);
-      if(w.document.fonts?.ready) w.document.fonts.ready.then(alignBruchRows);
-      w.focus();
+      try{
+        const jsPDF = window.jspdf?.jsPDF;
+        if(!jsPDF) throw new Error("PDF-Modul konnte nicht geladen werden.");
+        const doc = new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+        doc.setProperties({title});
+        doc.autoTable({
+          startY:23,
+          margin:{top:23,right:10,bottom:10,left:10},
+          head:[["Datum","Produkt","Menge","Grund","Von"]],
+          body:rows.map(r=>[
+            r.date || "",
+            r.product || "",
+            formatBruchQty(r.qty,r.unit),
+            r.reason || "",
+            r.byName || "-"
+          ]),
+          theme:"grid",
+          styles:{fontSize:8,cellPadding:1.5,valign:"middle"},
+          headStyles:{fillColor:[244,244,244],textColor:[17,17,17]},
+          columnStyles:{0:{cellWidth:30},1:{cellWidth:49},2:{cellWidth:23},3:{cellWidth:48},4:{cellWidth:40}},
+          rowPageBreak:"avoid",
+          willDrawPage:()=>{
+            doc.setFontSize(11);
+            doc.text("Pizzeria Ristorante Matteo GmbH",10,12);
+            doc.text(`Bruchliste ${month} · ${sector}`,10,18);
+          }
+        });
+        showMonthlyReportPdf(w,doc,title,month);
+      }catch(err){
+        console.error("Bruchliste print error",err);
+        w.close();
+        showMsg("Bruchliste konnte nicht als PDF erstellt werden.");
+      }
     }
 
     function assignmentDate(){ return $("tableAssignmentDate")?.value || localDateKey(); }
