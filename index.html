@@ -4622,13 +4622,43 @@ ${lastHoursPayload.details.join("\n")}`;
         const jsPDF=window.jspdf?.jsPDF;
         if(!jsPDF) throw new Error("PDF-Modul konnte nicht geladen werden.");
         const doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
-        doc.setProperties({title:`HACCP Monatskontrolle ${month}`});
+        doc.setProperties({title:"HACCP Monatsbericht"});
         Object.keys(HACCP_SECTIONS).forEach((key,index)=>{
           if(index) doc.addPage();
           addHaccpPdfTable(doc,key,rows,month);
         });
-        const pdfUrl=doc.output("bloburl");
-        w.location.replace(pdfUrl);
+        const title="HACCP Monatsbericht";
+        const file=new File([doc.output("blob")],`HACCP Monatsbericht - ${month}.pdf`,{type:"application/pdf"});
+        const pdfUrl=URL.createObjectURL(file);
+        w.document.open();
+        w.document.write(`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>HACCP Monatsbericht</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:16px system-ui,sans-serif;margin:24px}button,a{font:inherit;display:block;margin:12px 0;padding:10px;width:fit-content}</style></head><body><h1>HACCP Monatsbericht</h1><button id="share" type="button" hidden>PDF teilen</button><a id="open">PDF öffnen / drucken</a><a id="download">PDF speichern</a><p id="status" role="status"></p></body></html>`);
+        w.document.close();
+        const open=w.document.getElementById("open");
+        open.href=pdfUrl;
+        const download=w.document.getElementById("download");
+        download.href=pdfUrl;
+        download.download=file.name;
+        const share=w.document.getElementById("share");
+        const status=w.document.getElementById("status");
+        const shareData={title,files:[file]};
+        if(w.navigator.share && w.navigator.canShare?.({files:[file]})){
+          share.hidden=false;
+          share.addEventListener("click",async ()=>{
+            status.textContent="";
+            try{
+              await w.navigator.share(shareData);
+            }catch(err){
+              if(err?.name!=="AbortError") status.textContent="Bitte das PDF speichern und in der E-Mail anhängen.";
+            }
+          });
+        }else{
+          status.textContent="Zum Versenden das PDF speichern und in der E-Mail anhängen.";
+        }
+        const reportWindowCheck=setInterval(()=>{
+          if(!w.closed) return;
+          clearInterval(reportWindowCheck);
+          URL.revokeObjectURL(pdfUrl);
+        },1000);
       }catch(err){
         console.error("HACCP print error",err);
         if(w.closed) return;
