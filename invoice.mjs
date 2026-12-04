@@ -734,26 +734,32 @@ export function setupInvoice({canUse, preparePhoto}) {
     reference.hidden = false;
     reference.open = false;
     status.textContent = "Foto wird auf diesem Gerät gelesen …";
-    let worker;
-    try {
+    let worker, timer;
+    let finished = false;
+    const scans = [];
+    const active = () => !finished && scan === session && canUse();
+    const collect = async () => {
       await loadOcr();
-      worker = await window.Tesseract.createWorker("deu+eng", 1, {
-        logger: message => {
-          if (scan === session && message.status === "recognizing text") {
-            status.textContent = "Foto wird gelesen … " + Math.round(message.progress * 100) + " %";
-          }
-        }
-      });
+      if (!active()) return;
+      const created = await window.Tesseract.createWorker("deu+eng", 1);
+      if (!active()) {
+        void created.terminate().catch(() => {});
+        return;
+      }
+      worker = created;
+      status.textContent = "Bon wird gelesen …";
       const prepared = await preparePhoto(image);
+      if (!active()) return;
       const receipt = prepareReceiptPhoto(prepared);
       // A manually cropped image already excludes most of the background.
       await worker.setParameters({tessedit_pageseg_mode:"6"});
-      const scans = [await readInvoiceScan(worker, receipt || prepared)];
-      const alternatives = receipt ? [0,164,"page"] : ["page"];
+      scans.push(await readInvoiceScan(worker, receipt || prepared));
+      const alternatives = receipt ? [0] : ["page"];
       for (const mode of alternatives) {
         const best = chooseInvoiceScan(scans);
         if (best.balanced && best.metadata.number && best.metadata.date && best.metadata.serviceDate && best.metadata.payment) break;
-        if (scan !== session || !canUse()) return;
+        if (!active()) return;
+        status.textContent = "Scan wird überprüft …";
         if (mode === "page") await worker.setParameters({tessedit_pageseg_mode:"3"});
         scans.push(await readInvoiceScan(worker, mode === "page" ? prepared : prepareReceiptPhoto(prepared, mode)));
       }
@@ -762,11 +768,11 @@ export function setupInvoice({canUse, preparePhoto}) {
       let headerImage = receipt || prepared;
       let footerImage = headerImage;
       if (needsRetry(chooseInvoiceScan(scans)) && originalPhoto && originalPhoto !== image
-        && scan === session && canUse()) {
+        && active()) {
         status.textContent = "Ganzes Foto wird erneut gelesen …";
         try {
           const whole = await preparePhoto(originalPhoto);
-          if (scan !== session || !canUse()) return;
+          if (!active()) return;
           const wholePaper = prepareReceiptPhoto(whole, 0);
           const wholeImage = wholePaper || whole;
           await worker.setParameters({tessedit_pageseg_mode:wholePaper ? "6" : "3"});
@@ -778,7 +784,8 @@ export function setupInvoice({canUse, preparePhoto}) {
       }
       const headerFields = chooseInvoiceScan(scans).metadata;
       if ((!headerFields.number || !headerFields.date || !headerFields.serviceDate) && headerImage?.width && headerImage?.height
-        && scan === session && canUse()) {
+        && active()) {
+        status.textContent = "Rechnungsnummer und Datum werden geprüft …";
         await worker.setParameters({tessedit_pageseg_mode:"11"});
         const header = await readInvoiceScan(worker, headerImage, {rectangle:{
           left:0, top:0, width:headerImage.width, height:Math.ceil(headerImage.height * .58)
@@ -787,7 +794,8 @@ export function setupInvoice({canUse, preparePhoto}) {
       }
       const current = chooseInvoiceScan(scans);
       if (current.parsed.rows.some(row => !row.tax) && footerImage?.width && footerImage?.height
-        && scan === session && canUse()) {
+        && active()) {
+        status.textContent = "Mehrwertsteuer wird geprüft …";
         const top = Math.floor(footerImage.height * .45);
         await worker.setParameters({tessedit_pageseg_mode:"6"});
         const footer = await readInvoiceScan(worker, footerImage, {rectangle:{
@@ -795,6 +803,14 @@ export function setupInvoice({canUse, preparePhoto}) {
         }});
         scans.push({...footer, score:-1, parsed:{...footer.parsed, rows:[]}});
       }
+    };
+    try {
+      await Promise.race([
+        collect(),
+        new Promise(resolve => { timer = setTimeout(resolve, 35000); })
+      ]).catch(() => {});
+      finished = true;
+      if (!scans.length) throw new Error("Kein Scanergebnis");
       if (scan !== session || !canUse()) return;
       const {text, parsed, metadata} = chooseInvoiceScan(scans);
       byId("invoiceText").textContent = text;
@@ -810,12 +826,15 @@ export function setupInvoice({canUse, preparePhoto}) {
     } catch {
       if (scan === session) correction.hidden = false;
     } finally {
+      finished = true;
+      clearTimeout(timer);
       if (scan === session) {
         photo.disabled = startScan.disabled = pickPhoto.disabled = openCrop.disabled = false;
         photo.value = "";
         refresh();
+        if (!scans.length) status.textContent = "Scan konnte nicht abgeschlossen werden. Bitte erneut scannen oder ein Foto auswählen.";
       }
-      if (worker) await worker.terminate().catch(() => {});
+      if (worker) void worker.terminate().catch(() => {});
     }
   }
   byId("invoiceAdd").onclick = () => {
