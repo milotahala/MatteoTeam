@@ -289,7 +289,8 @@ export function setupInvoice({canUse, preparePhoto}) {
   const photo = byId("invoicePhoto");
   const startScan = byId("invoiceStartScan");
   const openCrop = byId("invoiceOpenCrop");
-  startScan.onclick = () => { if (canUse() && !photo.disabled) photo.click(); };
+  const pickPhoto = byId("invoicePickPhoto");
+  pickPhoto.onclick = () => { if (canUse() && !photo.disabled) photo.click(); };
   const metadataEdit = byId("invoiceMetadataEdit");
   const rowEdit = byId("invoiceRowEdit");
   const correction = byId("invoiceCorrection");
@@ -356,6 +357,101 @@ export function setupInvoice({canUse, preparePhoto}) {
       throw error;
     });
   }
+  const cameraDialog = byId("invoiceCameraDialog");
+  const cameraVideo = byId("invoiceCameraVideo");
+  const cameraFrame = byId("invoiceCameraFrame");
+  const cameraStatus = byId("invoiceCameraStatus");
+  const cameraCapture = byId("invoiceCameraCapture");
+  let cameraStream, cameraSession = 0;
+
+  function stopCamera() {
+    cameraSession++;
+    cameraStream?.getTracks().forEach(track => track.stop());
+    cameraStream = null;
+    cameraVideo.srcObject = null;
+    cameraVideo.onloadeddata = null;
+    cameraCapture.disabled = true;
+    if (cameraDialog.open) cameraDialog.close();
+  }
+  cameraDialog.addEventListener("close", () => {
+    if (!cameraDialog.open) stopCamera();
+  });
+  byId("invoiceCameraCancel").onclick = stopCamera;
+  startScan.onclick = async () => {
+    if (!canUse() || photo.disabled || cameraDialog.open) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      status.textContent = "Die Kamera ist hier nicht verfügbar. Bitte „Foto auswählen“ verwenden.";
+      return;
+    }
+    const current = ++cameraSession;
+    clearTimeout(buildTimer);
+    cameraCapture.disabled = true;
+    cameraStatus.textContent = "Kamera wird geöffnet …";
+    cameraDialog.showModal();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio:false, video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:2560}}
+      });
+      if (current !== cameraSession || !cameraDialog.open || !canUse()) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      cameraStream = stream;
+      cameraVideo.onloadeddata = () => {
+        if (current === cameraSession && cameraVideo.videoWidth) {
+          cameraCapture.disabled = false;
+          cameraStatus.textContent = "";
+        }
+      };
+      cameraVideo.srcObject = stream;
+      await cameraVideo.play();
+    } catch {
+      if (current === cameraSession) {
+        stopCamera();
+        status.textContent = "Kamera konnte nicht geöffnet werden. Bitte Kamerazugriff erlauben oder „Foto auswählen“ verwenden.";
+      }
+    }
+  };
+
+  function captureRegion(source, left, top, width, height) {
+    const scale = Math.min(1, 2200 / width, 3200 / height);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    canvas.getContext("2d").drawImage(source, left, top, width, height, 0, 0, canvas.width, canvas.height);
+    return new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+  }
+  cameraCapture.onclick = async () => {
+    if (!canUse() || !cameraStream || cameraCapture.disabled) return;
+    const video = cameraVideo.getBoundingClientRect();
+    const frame = cameraFrame.getBoundingClientRect();
+    if (!video.width || !video.height) return;
+    const {videoWidth, videoHeight} = cameraVideo;
+    const left = Math.max(0, Math.floor((frame.left - video.left) * videoWidth / video.width));
+    const top = Math.max(0, Math.floor((frame.top - video.top) * videoHeight / video.height));
+    const right = Math.min(videoWidth, Math.ceil((frame.right - video.left) * videoWidth / video.width));
+    const bottom = Math.min(videoHeight, Math.ceil((frame.bottom - video.top) * videoHeight / video.height));
+    if (right <= left || bottom <= top) return;
+    const current = cameraSession;
+    cameraCapture.disabled = true;
+    try {
+      const [whole, cropped] = await Promise.all([
+        captureRegion(cameraVideo, 0, 0, videoWidth, videoHeight),
+        captureRegion(cameraVideo, left, top, right - left, bottom - top)
+      ]);
+      if (current !== cameraSession || !canUse()) return;
+      if (!whole || !cropped) throw new Error();
+      stopCamera();
+      originalPhoto = whole;
+      await scanInvoice(cropped);
+    } catch {
+      if (current === cameraSession) {
+        cameraStatus.textContent = "Aufnahme fehlgeschlagen. Bitte erneut versuchen.";
+        cameraCapture.disabled = false;
+      }
+    }
+  };
+
   const cropDialog = byId("invoiceCropDialog");
   const cropImage = byId("invoiceCropImage");
   const cropFrame = byId("invoiceCropFrame");
@@ -443,12 +539,7 @@ export function setupInvoice({canUse, preparePhoto}) {
       const top = Math.floor(crop.top * naturalHeight);
       const width = Math.ceil(crop.right * naturalWidth) - left;
       const height = Math.ceil(crop.bottom * naturalHeight) - top;
-      const scale = Math.min(1, 2200 / width, 3200 / height);
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(width * scale));
-      canvas.height = Math.max(1, Math.round(height * scale));
-      canvas.getContext("2d").drawImage(cropImage, left, top, width, height, 0, 0, canvas.width, canvas.height);
-      const image = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+      const image = await captureRegion(cropImage, left, top, width, height);
       if (cropUrl !== selectedUrl || !cropDialog.open || !canUse()) return;
       if (!image) throw new Error();
       clearCrop();
@@ -463,7 +554,7 @@ export function setupInvoice({canUse, preparePhoto}) {
 
   async function scanInvoice(image) {
     const scan = ++session;
-    photo.disabled = startScan.disabled = openCrop.disabled = true;
+    photo.disabled = startScan.disabled = pickPhoto.disabled = openCrop.disabled = true;
     openCrop.hidden = false;
     rowsNode.replaceChildren();
     addRow();
@@ -524,7 +615,7 @@ export function setupInvoice({canUse, preparePhoto}) {
       if (scan === session) correction.hidden = false;
     } finally {
       if (scan === session) {
-        photo.disabled = startScan.disabled = openCrop.disabled = false;
+        photo.disabled = startScan.disabled = pickPhoto.disabled = openCrop.disabled = false;
         photo.value = "";
         refresh();
       }
@@ -604,6 +695,7 @@ export function setupInvoice({canUse, preparePhoto}) {
   addRow();
   return () => {
     session++;
+    stopCamera();
     originalPhoto = null;
     openCrop.hidden = true;
     openCrop.disabled = false;
@@ -615,7 +707,7 @@ export function setupInvoice({canUse, preparePhoto}) {
     rowEdit.open = false;
     correction.open = false;
     correction.hidden = true;
-    photo.disabled = startScan.disabled = false;
+    photo.disabled = startScan.disabled = pickPhoto.disabled = false;
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     photoUrl = null;
     byId("invoiceImage").removeAttribute("src");
