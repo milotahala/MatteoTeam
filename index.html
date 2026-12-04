@@ -809,6 +809,7 @@
           <button class="navBtn" data-view="viewToGoMenu" type="button"><i data-lucide="pizza" aria-hidden="true"></i><span>To Go</span></button>
           <button class="navBtn" data-view="viewUrlaub" type="button"><i data-lucide="palmtree" aria-hidden="true"></i><span>Urlaub</span></button>
           <button class="navBtn" data-view="viewRecipes" type="button"><i data-lucide="notebook-pen" aria-hidden="true"></i><span>Rezepte</span></button>
+          <button class="navBtn" data-view="viewInvoice" type="button"><i data-lucide="receipt-text" aria-hidden="true"></i><span>Rechnung scannen</span></button>
           <button class="navBtn" data-view="viewBruch" type="button"><i data-lucide="clipboard-list" aria-hidden="true"></i><span>Bruchliste</span></button>
         </aside>
 
@@ -839,11 +840,64 @@
               <button class="dashboardApp" data-dashboard-view="viewToGoMenu" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M12 22 2 3c6-3 14-3 20 0L12 22ZM5 9c4-2 10-2 14 0"/><circle cx="10" cy="12" r="1"/><circle cx="15" cy="8" r="1"/></svg></span><span>To Go</span></button>
               <button class="dashboardApp" data-dashboard-view="viewUrlaub" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M12 22c1-5 1-10 0-14M12 8c-3-4-6-4-9-2 4 0 6 2 9 2ZM12 8c3-4 6-4 9-2-4 0-6 2-9 2ZM12 8c-3 0-5 2-6 5 3-2 5-2 6-5ZM12 8c3 0 5 2 6 5-3-2-5-2-6-5Z"/></svg></span><span>Urlaub Antrag <span id="urlaubUnreadBadge" class="urgentBadge hidden">0 Wichtig</span></span></button>
               <button class="dashboardApp" data-dashboard-view="viewRecipes" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/><path d="M9 7h7M9 11h7"/></svg></span><span>Rezepte & Kalkulation</span></button>
+              <button class="dashboardApp" data-dashboard-view="viewInvoice" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8M8 12h8M8 16h4"/></svg></span><span>Rechnung scannen</span></button>
               <button class="dashboardApp" data-dashboard-view="viewBruch" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="4" width="16" height="18" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4"/></svg></span><span>Bruchliste</span></button>
             </div>
             <div class="hidden" aria-hidden="true"><span id="statStaff">0</span><span id="statInventory">0</span><span id="statUrlaub">0</span><span id="statHaccp">0/3</span><span id="haccpTodayBadge"></span><span id="dashHaccpList"></span><span id="dashUrlaubList"></span></div>
           </section>
 
+
+          <section id="viewInvoice" class="view card hidden">
+            <h2 class="sectionTitle">Rechnung scannen</h2>
+            <form id="invoiceForm">
+              <div class="row">
+                <label>Rechnung fotografieren oder Foto auswählen
+                  <input id="invoicePhoto" class="input" type="file" accept="image/*">
+                </label>
+              </div>
+              <details id="invoiceReference" hidden>
+                <summary>Originalfoto und erkannter Text</summary>
+                <img id="invoiceImage" alt="Originalrechnung" style="max-width:100%;max-height:420px">
+                <pre id="invoiceText" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+              </details>
+              <p id="invoiceStatus" role="status" aria-live="polite"></p>
+              <div class="row" style="flex-wrap:wrap">
+                <label>Rechnungsnummer<input class="input" name="number" maxlength="60" required></label>
+                <label>Rechnungsdatum<input class="input" name="date" type="date" required></label>
+                <label>Liefer- / Leistungsdatum<input class="input" name="serviceDate" type="date" required></label>
+              </div>
+              <h3>Rechnungsempfänger</h3>
+              <div class="row" style="flex-wrap:wrap">
+                <label>Name / Firma<input class="input" name="recipient" maxlength="150" required></label>
+                <label>Straße und Hausnummer<input class="input" name="street" maxlength="120" required></label>
+                <label>PLZ und Ort<input class="input" name="city" maxlength="120" required></label>
+              </div>
+              <h3>Positionen</h3>
+              <div id="invoiceRows"></div>
+              <button id="invoiceAdd" class="ghost" type="button">+ Position</button>
+              <div class="row" style="flex-wrap:wrap;margin-top:12px">
+                <label>Rabatt brutto (€)<input class="input" name="discount" inputmode="decimal" value="0,00" required></label>
+                <label>Zahlungsstatus<select class="select" name="payment" required><option value="">Bitte auswählen</option><option value="open">Offen · Überweisung</option><option value="paid">Bereits bezahlt</option></select></label>
+                <output id="invoiceTotal" aria-live="polite"></output>
+              </div>
+              <p><label><input id="invoiceChecked" type="checkbox" required> Positionen, Steuer und Gesamtbetrag geprüft</label></p>
+              <div class="row" style="flex-wrap:wrap">
+                <button class="btn" type="submit">PDF erstellen</button>
+                <button id="invoicePreview" class="ghost" type="button" disabled>PDF ansehen</button>
+                <button id="invoiceDownload" class="ghost" type="button" disabled>PDF herunterladen</button>
+                <button id="invoiceShare" class="ghost" type="button" disabled>Per E-Mail teilen</button>
+              </div>
+            </form>
+            <template id="invoiceLine">
+              <div class="row invoiceLine" style="flex-wrap:wrap;align-items:end;margin-bottom:8px">
+                <label>Bezeichnung<input class="input" name="description" maxlength="150" required></label>
+                <label>Menge<input class="input" name="quantity" inputmode="decimal" required></label>
+                <label>Einzelpreis brutto (€)<input class="input" name="price" inputmode="decimal" required></label>
+                <label>MwSt. (%)<select class="select" name="tax" required><option value="">Wählen</option><option>0</option><option>7</option><option>19</option></select></label>
+                <button class="ghost" type="button">Position entfernen</button>
+              </div>
+            </template>
+          </section>
           <section id="viewRecipes" class="view card hidden">
             <div class="row"><div><h2 class="sectionTitle">🍝 Rezepte & Kalkulation</h2><div class="sectionSub">Standardrezepte, Portionen und Wareneinsatz zentral verwalten.</div></div><button id="btnNewRecipe" class="btn ownerOnly right" type="button">+ Neues Rezept</button></div>
             <div class="recipeToolbar"><input id="recipeSearch" class="input" placeholder="Rezept oder Zutat suchen …" /><select id="recipeCategoryFilter" class="select"><option value="Alle">Alle Kategorien</option><option>Pasta & Soßen</option><option>Pizza</option><option>Küche</option><option>Dressing</option><option>Dessert</option><option>Sonstige</option></select><button id="btnReloadRecipes" class="ghost" type="button">Aktualisieren</button></div>
@@ -1740,6 +1794,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script type="module">
+    import {setupInvoice} from "./invoice.mjs";
     import {DEPARTMENTS, normalizeName, shiftIntervals, shiftTotals, expandStart, combineSectorDays, personDays, parsePhotoWords, preparePhoto} from './weekly-plan.mjs';
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
     import {
@@ -7814,7 +7869,9 @@ bruchCache.sort((a, b) => {
 
     $("btnPrint").addEventListener("click", ()=> window.print());
 
+    const resetInvoice = setupInvoice({canUse: () => Boolean(auth.currentUser && isSuperAdmin()), preparePhoto});
     onAuthStateChanged(auth, async (user)=>{
+      resetInvoice();
       currentUser = user || null;
       if(!user){
         showSignedOutScreen();
