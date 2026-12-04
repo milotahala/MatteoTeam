@@ -288,6 +288,7 @@ export function setupInvoice({canUse, preparePhoto}) {
   const rowsNode = byId("invoiceRows");
   const photo = byId("invoicePhoto");
   const startScan = byId("invoiceStartScan");
+  const openCrop = byId("invoiceOpenCrop");
   startScan.onclick = () => { if (canUse() && !photo.disabled) photo.click(); };
   const metadataEdit = byId("invoiceMetadataEdit");
   const rowEdit = byId("invoiceRowEdit");
@@ -300,7 +301,7 @@ export function setupInvoice({canUse, preparePhoto}) {
   let sourceTaxes = [];
   const status = byId("invoiceStatus");
   const actions = ["invoicePreview", "invoiceDownload", "invoiceShare"].map(byId);
-  let file, pdfUrl, photoUrl, cropUrl, session = 0, loadingOcr, buildTimer;
+  let file, pdfUrl, photoUrl, cropUrl, originalPhoto, session = 0, loadingOcr, buildTimer;
   const getRows = () => [...rowsNode.children].map(node => Object.fromEntries(
     [...node.querySelectorAll("input,select")].map(input => [input.name, input.value.trim()])
   ));
@@ -323,7 +324,7 @@ export function setupInvoice({canUse, preparePhoto}) {
       return;
     }
     if (recipientFields.some(name => !form.elements[name].value.trim())) {
-      status.textContent = "Bon gelesen. Bitte die Daten des Rechnungsempfängers eingeben.";
+      status.textContent = "Bon Nr. " + form.elements.number.value + " gelesen. Bitte den Rechnungsempfänger eingeben.";
       return;
     }
     buildTimer = setTimeout(buildPdf, 250);
@@ -410,11 +411,16 @@ export function setupInvoice({canUse, preparePhoto}) {
   photo.addEventListener("change", () => {
     const image = photo.files[0];
     photo.value = "";
-    if (!canUse() || !image) return;
+    if (!canUse() || !image || photo.disabled) return;
+    originalPhoto = image;
+    void scanInvoice(image);
+  });
+  openCrop.onclick = () => {
+    if (!canUse() || !originalPhoto || photo.disabled) return;
     clearTimeout(buildTimer);
     clearCrop();
     crop = {left:0, top:0, right:1, bottom:1};
-    const selectedUrl = cropUrl = URL.createObjectURL(image);
+    const selectedUrl = cropUrl = URL.createObjectURL(originalPhoto);
     cropApply.disabled = true;
     cropStatus.textContent = "";
     cropImage.onload = () => {
@@ -426,7 +432,7 @@ export function setupInvoice({canUse, preparePhoto}) {
     drawCrop();
     cropDialog.showModal();
     cropImage.src = selectedUrl;
-  });
+  };
   cropApply.onclick = async () => {
     if (!cropUrl || !canUse() || cropApply.disabled) return;
     const selectedUrl = cropUrl;
@@ -457,7 +463,8 @@ export function setupInvoice({canUse, preparePhoto}) {
 
   async function scanInvoice(image) {
     const scan = ++session;
-    photo.disabled = startScan.disabled = true;
+    photo.disabled = startScan.disabled = openCrop.disabled = true;
+    openCrop.hidden = false;
     rowsNode.replaceChildren();
     addRow();
     scannedTillReceipt = false;
@@ -517,7 +524,7 @@ export function setupInvoice({canUse, preparePhoto}) {
       if (scan === session) correction.hidden = false;
     } finally {
       if (scan === session) {
-        photo.disabled = startScan.disabled = false;
+        photo.disabled = startScan.disabled = openCrop.disabled = false;
         photo.value = "";
         refresh();
       }
@@ -558,7 +565,7 @@ export function setupInvoice({canUse, preparePhoto}) {
       actionRow.hidden = false;
       correction.hidden = true;
       correction.open = false;
-      status.textContent = "PDF fertig.";
+      status.textContent = "PDF für Bon Nr. " + fields.get("number").trim() + " fertig.";
     } catch (error) {
       correction.hidden = false;
       status.textContent = error.message;
@@ -597,6 +604,9 @@ export function setupInvoice({canUse, preparePhoto}) {
   addRow();
   return () => {
     session++;
+    originalPhoto = null;
+    openCrop.hidden = true;
+    openCrop.disabled = false;
     clearCrop();
     form.reset();
     sourceTaxes = [];
