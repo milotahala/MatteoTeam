@@ -281,11 +281,7 @@
     .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
     .tableWrap{overflow:auto;border:1px solid var(--line);border-radius:18px}
     table{width:100%;border-collapse:collapse;min-width:930px}
-    #invoiceItems table{min-width:0;table-layout:fixed;font-size:clamp(11px,3.35vw,15px)}
-    #invoiceItems th,#invoiceItems td{padding:5px 4px;overflow-wrap:anywhere}
-    #invoiceItems th:first-child{width:44%}
-    #invoiceItems th:nth-child(2){width:12%}
-    #invoiceItems :is(th,td):not(:first-child){text-align:right}
+    #invoiceActions[hidden],#invoiceCorrection[hidden],#invoiceReference[hidden]{display:none}
     th,td{
       padding:10px 9px;
       border-bottom:1px solid #263549;
@@ -860,14 +856,25 @@
                   <input id="invoicePhoto" class="input" type="file" accept="image/*">
                 </label>
               </div>
-              <details id="invoiceReference" hidden>
+              <h3>Rechnungsempfänger</h3>
+              <div class="row" style="flex-wrap:wrap">
+                <label>Name / Firma<input class="input" name="recipient" maxlength="150" required></label>
+                <label>Straße und Hausnummer<input class="input" name="street" maxlength="120" required></label>
+                <label>PLZ und Ort<input class="input" name="city" maxlength="120" required></label>
+              </div>
+              <p id="invoiceStatus" role="status" aria-live="polite"></p>
+              <div id="invoiceActions" class="row" style="flex-wrap:wrap" hidden>
+                <button id="invoicePreview" class="btn" type="button" disabled>PDF öffnen</button>
+                <button id="invoiceDownload" class="ghost" type="button" disabled>PDF herunterladen</button>
+                <button id="invoiceShare" class="ghost" type="button" disabled>Per E-Mail teilen</button>
+              </div>
+              <details id="invoiceCorrection" style="margin-top:12px" hidden>
+                <summary>Scan korrigieren</summary>
+              <details id="invoiceReference">
                 <summary>Originalfoto und erkannter Text</summary>
                 <img id="invoiceImage" alt="Originalrechnung" style="max-width:100%;max-height:420px">
                 <pre id="invoiceText" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
               </details>
-              <p id="invoiceStatus" role="status" aria-live="polite"></p>
-              <p id="invoiceMetadata" hidden></p>
-              <p id="invoiceOriginalTax" hidden></p>
               <details id="invoiceMetadataEdit">
                 <summary>Rechnungsdaten korrigieren</summary>
                 <div class="row" style="flex-wrap:wrap">
@@ -880,25 +887,6 @@
                 <label>Gesamtbetrag laut Original (€)<input class="input" name="printedTotal" inputmode="decimal"></label>
                 </div>
               </details>
-              <h3>Rechnungsempfänger</h3>
-              <div class="row" style="flex-wrap:wrap">
-                <label>Name / Firma<input class="input" name="recipient" maxlength="150" required></label>
-                <label>Straße und Hausnummer<input class="input" name="street" maxlength="120" required></label>
-                <label>PLZ und Ort<input class="input" name="city" maxlength="120" required></label>
-              </div>
-              <p><output id="invoiceTotal" aria-live="polite"></output></p>
-              <div class="row" style="flex-wrap:wrap">
-                <button class="btn" type="submit">PDF erstellen</button>
-                <button id="invoicePreview" class="ghost" type="button" disabled>PDF ansehen</button>
-                <button id="invoiceDownload" class="ghost" type="button" disabled>PDF herunterladen</button>
-                <button id="invoiceShare" class="ghost" type="button" disabled>Per E-Mail teilen</button>
-              </div>
-              <div id="invoiceItems" style="overflow:auto;margin-top:12px" hidden>
-                <table style="width:100%;text-align:left">
-                  <thead><tr><th>Bezeichnung</th><th>Menge</th><th>Einzelpreis €</th><th>Gesamt</th></tr></thead>
-                  <tbody></tbody>
-                </table>
-              </div>
               <details id="invoiceRowEdit" style="margin-top:12px">
                 <summary>Positionen und Zahlung korrigieren</summary>
                 <div id="invoiceRows"></div>
@@ -907,6 +895,7 @@
                   <label>Rabatt brutto (€)<input class="input" name="discount" inputmode="decimal" value="0,00" required></label>
                   <label>Zahlungsstatus<select class="select" name="payment" required><option value="">Bitte auswählen</option><option value="open">Offen · Überweisung</option><option value="paid">Bereits bezahlt</option></select></label>
                 </div>
+              </details>
               </details>
             </form>
             <template id="invoiceLine">
@@ -1815,7 +1804,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script type="module">
-    import {setupInvoice} from "./invoice.mjs?v=5";
+    import {setupInvoice} from "./invoice.mjs?v=6";
     import {DEPARTMENTS, normalizeName, shiftIntervals, shiftTotals, expandStart, combineSectorDays, personDays, parsePhotoWords, preparePhoto} from './weekly-plan.mjs';
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
     import {

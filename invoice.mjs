@@ -167,6 +167,7 @@ function invoicePdf(fields, rows, amounts) {
   const Pdf = window.jspdf?.jsPDF;
   if (!Pdf) throw new Error("PDF-Modul konnte nicht geladen werden.");
   const pdf = new Pdf();
+  pdf.setProperties({title:fields.get("number").trim()});
   if (!pdf.autoTable) throw new Error("PDF-Tabellenmodul konnte nicht geladen werden.");
   const germanDate = date => date.split("-").reverse().join(".");
   pdf.addImage(matteoLogo, "JPEG", 135, 14, 25, 16.6);
@@ -287,70 +288,40 @@ export function setupInvoice({canUse, preparePhoto}) {
   const rowsNode = byId("invoiceRows");
   const photo = byId("invoicePhoto");
   const metadataEdit = byId("invoiceMetadataEdit");
-  const metadataSummary = byId("invoiceMetadata");
-  const metadataFields = {number:"Rechnungsnummer", date:"Datum", time:"Uhrzeit", taxNumber:"Steuernummer", serviceDate:"Leistungsdatum"};
-  let hasScanned = false;
+  const rowEdit = byId("invoiceRowEdit");
+  const correction = byId("invoiceCorrection");
+  const reference = byId("invoiceReference");
+  const actionRow = byId("invoiceActions");
+  const metadataFields = ["number", "date", "time", "taxNumber", "serviceDate"];
+  const recipientFields = ["recipient", "street", "city"];
   let scannedTillReceipt = false;
   let sourceTaxes = [];
-  function showMetadata() {
-    metadataSummary.hidden = !hasScanned;
-    metadataSummary.textContent = hasScanned ? Object.entries(metadataFields).map(([name,label]) => {
-      const value = form.elements[name].value;
-      return label + " " + ((name === "date" || name === "serviceDate") && value ? value.split("-").reverse().join(".") : value || "fehlt");
-    }).join(" · ") : "";
-    const taxes = byId("invoiceOriginalTax");
-    taxes.hidden = !sourceTaxes.length;
-    taxes.textContent = sourceTaxes.map(tax => tax.rate + " % · Netto " + money(tax.net)
-      + " · MwSt. " + money(tax.vat) + " · Brutto " + money(tax.gross)).join(" / ");
-  }
-  form.addEventListener("invalid", event => {
-    if (metadataEdit.contains(event.target)) metadataEdit.open = true;
-    if (byId("invoiceRowEdit").contains(event.target)) byId("invoiceRowEdit").open = true;
-  }, true);
   const status = byId("invoiceStatus");
   const actions = ["invoicePreview", "invoiceDownload", "invoiceShare"].map(byId);
   let file, pdfUrl, photoUrl, session = 0, loadingOcr, buildTimer;
   const getRows = () => [...rowsNode.children].map(node => Object.fromEntries(
     [...node.querySelectorAll("input,select")].map(input => [input.name, input.value.trim()])
   ));
-  function formIsComplete() {
-    return [...form.elements].every(input => !input.willValidate || input.validity.valid);
-  }
-  function renderRows() {
-    const preview = byId("invoiceItems");
-    const rows = getRows().filter(row => row.description);
-    preview.hidden = !rows.length;
-    const body = preview.querySelector("tbody");
-    body.replaceChildren(...rows.map(row => {
-      const tr = document.createElement("tr");
-      const values = [row.description, row.quantity || "–", row.price || "prüfen",
-        row.quantity && row.price ? money(Math.round(decimal(row.quantity) * decimal(row.price) * 100)) : "–"];
-      for (const value of values) {
-        const td = document.createElement("td");
-        td.textContent = value;
-        td.style.padding = "4px";
-        tr.append(td);
-      }
-      return tr;
-    }));
-  }
   function refresh() {
     if (pdfUrl) URL.revokeObjectURL(pdfUrl);
     file = pdfUrl = null;
     actions.forEach(button => button.disabled = true);
+    actionRow.hidden = true;
     clearTimeout(buildTimer);
-    renderRows();
-    if (status.textContent.startsWith("PDF fertig")) status.textContent = "";
-    const total = byId("invoiceTotal");
-    try {
-      const amounts = invoiceAmounts(getRows(), form.elements.discount.value);
-      total.textContent = "Gesamtbetrag " + money(amounts.total - amounts.rebate);
-    } catch {
-      total.textContent = "";
+    if (photo.disabled || !photoUrl) return;
+
+    const invalid = [...form.elements].find(input =>
+      input.willValidate && !input.validity.valid && !recipientFields.includes(input.name));
+    if (invalid) {
+      correction.hidden = false;
+      status.textContent = "Ein Teil des Bons war nicht lesbar. Bitte prüfe die Scandaten.";
+      return;
     }
-    if (!photo.disabled && formIsComplete()) {
-      buildTimer = setTimeout(() => buildPdf(), 250);
+    if (recipientFields.some(name => !form.elements[name].value.trim())) {
+      status.textContent = "Bon gelesen. Bitte die Daten des Rechnungsempfängers eingeben.";
+      return;
     }
+    buildTimer = setTimeout(buildPdf, 250);
   }
   function addRow(values = {}) {
     const row = byId("invoiceLine").content.firstElementChild.cloneNode(true);
@@ -382,28 +353,28 @@ export function setupInvoice({canUse, preparePhoto}) {
   photo.addEventListener("change", async () => {
     const image = photo.files[0];
     if (!canUse() || !image) return;
-    if (getRows().some(row => row.description) && !confirm("Vorhandene Positionen durch die Erkennung ersetzen?")) {
-      photo.value = "";
-      return;
-    }
     const scan = ++session;
-    hasScanned = false;
+    photo.disabled = true;
+    rowsNode.replaceChildren();
+    addRow();
     scannedTillReceipt = false;
     sourceTaxes = [];
     form.elements.printedTotal.value = "";
     form.elements.payment.value = "";
     form.elements.paymentMethod.value = "";
-    for (const name of Object.keys(metadataFields)) form.elements[name].value = "";
+    for (const name of metadataFields) form.elements[name].value = "";
     metadataEdit.open = false;
-    showMetadata();
+    rowEdit.open = false;
+    correction.open = false;
+    correction.hidden = true;
     refresh();
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     photoUrl = URL.createObjectURL(image);
     byId("invoiceImage").src = photoUrl;
     byId("invoiceText").textContent = "";
-    byId("invoiceReference").hidden = false;
+    reference.hidden = false;
+    reference.open = false;
     status.textContent = "Foto wird auf diesem Gerät gelesen …";
-    photo.disabled = true;
     let worker;
     try {
       await loadOcr();
@@ -433,19 +404,13 @@ export function setupInvoice({canUse, preparePhoto}) {
       form.elements.printedTotal.value = parsed.printedTotal || (sourceTaxes.length
         ? (sourceTaxes.reduce((sum,tax) => sum + tax.gross, 0) / 100).toFixed(2).replace(".", ",") : "");
       for (const [name,value] of Object.entries(metadata)) form.elements[name].value = value;
-      hasScanned = true;
       scannedTillReceipt = metadata.payment === "paid" && Boolean(metadata.time);
-      showMetadata();
       rowsNode.replaceChildren();
       parsed.rows.forEach(addRow);
       if (!parsed.rows.length) addRow();
       form.elements.discount.value = parsed.discount || "0,00";
-      refresh();
-      status.textContent = parsed.rows.length
-        ? parsed.rows.length + " Position(en) erkannt. Mit dem Original vergleichen und fehlende Positionen ergänzen."
-        : "Keine Positionen erkannt. Originalfoto öffnen und Positionen manuell eingeben.";
     } catch {
-      if (scan === session) status.textContent = "Foto konnte nicht gelesen werden. Anderes Foto wählen oder Positionen manuell eingeben.";
+      if (scan === session) correction.hidden = false;
     } finally {
       if (scan === session) {
         photo.disabled = false;
@@ -460,12 +425,11 @@ export function setupInvoice({canUse, preparePhoto}) {
     refresh();
   };
   form.addEventListener("input", event => {
-    if (Object.hasOwn(metadataFields, event.target.name)) showMetadata();
     if (event.target !== photo) refresh();
   });
   function buildPdf() {
     clearTimeout(buildTimer);
-    if (!canUse() || photo.disabled || !formIsComplete()) return;
+    if (!canUse() || photo.disabled || !photoUrl) return;
     try {
       const fields = new FormData(form);
       for (const key of ["number","recipient","street","city"]) {
@@ -476,21 +440,23 @@ export function setupInvoice({canUse, preparePhoto}) {
       const amounts = invoiceAmounts(rows, fields.get("discount"), sourceTaxes);
       const printed = fields.get("printedTotal").trim();
       if (scannedTillReceipt && !printed) {
-        metadataEdit.open = true;
         throw new Error("Bitte den Gesamtbetrag vom Originalbon bestätigen.");
       }
       if (printed && Math.round(decimal(printed) * 100) !== amounts.total - amounts.rebate) {
-        metadataEdit.open = true;
         throw new Error("Die Summe der Positionen stimmt nicht mit dem Bon überein. Bitte Positionen, Rabatt und Bon-Gesamtbetrag vergleichen.");
       }
       const blob = invoicePdf(fields, rows, amounts);
       if (pdfUrl) URL.revokeObjectURL(pdfUrl);
       const number = fields.get("number").trim().replace(/[^a-zA-Z0-9._-]+/g, "-");
-      file = new File([blob], "Rechnung-" + number + ".pdf", {type:"application/pdf"});
+      file = new File([blob], number + ".pdf", {type:"application/pdf"});
       pdfUrl = URL.createObjectURL(file);
       actions.forEach(button => button.disabled = false);
-      status.textContent = "PDF fertig. Vor dem Versand kannst du es ansehen.";
+      actionRow.hidden = false;
+      correction.hidden = true;
+      correction.open = false;
+      status.textContent = "PDF fertig.";
     } catch (error) {
+      correction.hidden = false;
       status.textContent = error.message;
     }
   }
@@ -529,16 +495,17 @@ export function setupInvoice({canUse, preparePhoto}) {
     session++;
     form.reset();
     sourceTaxes = [];
-    hasScanned = false;
     scannedTillReceipt = false;
     metadataEdit.open = false;
-    showMetadata();
+    rowEdit.open = false;
+    correction.open = false;
+    correction.hidden = true;
     photo.disabled = false;
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     photoUrl = null;
     byId("invoiceImage").removeAttribute("src");
     byId("invoiceText").textContent = "";
-    byId("invoiceReference").hidden = true;
+    reference.hidden = true;
     status.textContent = "";
     rowsNode.replaceChildren();
     addRow();
