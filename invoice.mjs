@@ -671,7 +671,7 @@ export function setupInvoice({canUse, preparePhoto}) {
       if (!whole || !cropped) throw new Error();
       stopCamera();
       originalPhoto = whole;
-      await scanInvoice(cropped);
+      await scanInvoice(whole, cropped);
     } catch {
       if (current === cameraSession) {
         cameraStatus.textContent = "Aufnahme fehlgeschlagen. Bitte erneut versuchen.";
@@ -781,7 +781,7 @@ export function setupInvoice({canUse, preparePhoto}) {
     }
   };
 
-  async function scanInvoice(image) {
+  async function scanInvoice(image, alternatePhoto = originalPhoto !== image ? originalPhoto : null) {
     const scan = ++session;
     resetMetadataFields();
     photo.disabled = startScan.disabled = pickPhoto.disabled = openCrop.disabled = true;
@@ -826,48 +826,47 @@ export function setupInvoice({canUse, preparePhoto}) {
       const enhanced = enhanceReceiptPhoto(paper || prepared);
       await worker.setParameters({tessedit_pageseg_mode:"6"});
       scans.push(await readInvoiceScan(worker, enhanced));
+      const headerFields = chooseInvoiceScan(scans).metadata;
+      if ((!headerFields.number || !headerFields.date || !headerFields.serviceDate) && enhanced?.width && enhanced?.height
+        && active()) {
+        status.textContent = "Rechnungsnummer und Datum werden geprüft …";
+        await worker.setParameters({tessedit_pageseg_mode:"11"});
+        const header = await readInvoiceScan(worker, enhanced, {rectangle:{
+          left:0, top:0, width:enhanced.width, height:Math.ceil(enhanced.height * .58)
+        }});
+        scans.push({...header, score:-1, parsed:{...header.parsed, rows:[]}});
+      }
       const closingBottom = scans[0].closingBottom;
       const textHeight = Math.ceil(closingBottom + (enhanced?.height || 0) * .012);
       const trimClosing = textHeight > enhanced?.height * .45 && textHeight < enhanced.height * .95;
-      const alternatives = trimClosing ? ["text"] : paper ? ["paper"] : ["page"];
+      const alternatives = trimClosing ? ["text"] : alternatePhoto ? [] : paper ? ["paper"] : ["page"];
       for (const mode of alternatives) {
         const best = chooseInvoiceScan(scans);
         if (best.balanced && best.metadata.number && best.metadata.date && best.metadata.serviceDate && best.metadata.payment) break;
         if (!active()) return;
         status.textContent = "Scan wird überprüft …";
-        if (mode === "page") await worker.setParameters({tessedit_pageseg_mode:"3"});
+        await worker.setParameters({tessedit_pageseg_mode:mode === "page" ? "3" : "6"});
         scans.push(mode === "text"
           ? await readInvoiceScan(worker, enhanced, {rectangle:{left:0,top:0,width:enhanced.width,height:textHeight}})
           : await readInvoiceScan(worker, mode === "page" ? prepared : paper));
       }
       const needsRetry = candidate => !candidate.balanced || !candidate.metadata.number
         || !candidate.metadata.date || !candidate.metadata.serviceDate || !candidate.metadata.payment;
-      let headerImage = enhanced;
-      let footerImage = headerImage;
-      if (needsRetry(chooseInvoiceScan(scans)) && originalPhoto && originalPhoto !== image
+      let footerImage = enhanced;
+      if (needsRetry(chooseInvoiceScan(scans)) && alternatePhoto
         && active()) {
-        status.textContent = "Ganzes Foto wird erneut gelesen …";
+        status.textContent = "Zweiter Bildausschnitt wird gelesen …";
         try {
-          const whole = await preparePhoto(originalPhoto);
+          const whole = await preparePhoto(alternatePhoto);
           if (!active()) return;
           const wholePaper = prepareReceiptPhoto(whole, 0);
           const wholeImage = enhanceReceiptPhoto(wholePaper || whole);
           await worker.setParameters({tessedit_pageseg_mode:wholePaper ? "6" : "3"});
           scans.push(await readInvoiceScan(worker, wholeImage));
-          headerImage = footerImage = wholeImage;
+          footerImage = wholeImage;
         } catch {
           // Keep the frame scan when the backup image cannot be processed.
         }
-      }
-      const headerFields = chooseInvoiceScan(scans).metadata;
-      if ((!headerFields.number || !headerFields.date || !headerFields.serviceDate) && headerImage?.width && headerImage?.height
-        && active()) {
-        status.textContent = "Rechnungsnummer und Datum werden geprüft …";
-        await worker.setParameters({tessedit_pageseg_mode:"11"});
-        const header = await readInvoiceScan(worker, headerImage, {rectangle:{
-          left:0, top:0, width:headerImage.width, height:Math.ceil(headerImage.height * .58)
-        }});
-        scans.push({...header, score:-1, parsed:{...header.parsed, rows:[]}});
       }
       const current = chooseInvoiceScan(scans);
       if (current.parsed.rows.some(row => !row.tax) && footerImage?.width && footerImage?.height
