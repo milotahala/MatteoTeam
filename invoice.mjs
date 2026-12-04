@@ -25,7 +25,8 @@ export function parseInvoiceMetadata(text) {
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : "";
   }
   const paid = /\b(?:karten\s*[-.]?\s*zahlung|bar\s*[-.]?\s*zahlung|bereits bezahlt)\b/i.test(clean);
-  const receiptDate = paid ? readDate(String.raw`^[ \t]*(?=\d{1,2}[ \t]*[./-][ \t]*\d{1,2}[ \t]*[./-][ \t]*\d{2,4}[,.;]?[ \t]+\d{1,2}:\d{2})`) : "";
+  const tillReceipt = paid || /^\s*(?:tisch|kellner|kasse)\s*[:#]/im.test(clean);
+  const receiptDate = tillReceipt ? readDate(String.raw`^[ \t]*(?=\d{1,2}[ \t]*[./-][ \t]*\d{1,2}[ \t]*[./-][ \t]*\d{2,4}[,.;]?[ \t]+\d{1,2}:\d{2})`) : "";
   const time = /\b(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\b/.exec(clean)?.[0] || "";
   const labeledTax = /\b(?:steue[r]?\s*[-.]?\s*(?:nr\.?|nummer)|st\.?\s*[-.]?\s*nr\.?)\s*[:=]?\s*(\d{2,4}\s*[/|]\s*\d{3,5}\s*[/|]\s*\d{3,6})/i.exec(clean)?.[1];
   const header = clean.split(/^\s*(?:rechn?ung|quittung|beleg)\b/im)[0].split(/\r?\n/).slice(0,12).join("\n");
@@ -33,7 +34,7 @@ export function parseInvoiceMetadata(text) {
   const taxNumber = (labeledTax || headerTax || "").replace(/\s/g,"").replace(/\|/g,"/");
   return {
     number, time, taxNumber, paymentMethod: /\bkarten\s*[-.]?\s*zahlung\b/i.test(clean) ? "Kartenzahlung" : /\bbar\s*[-.]?\s*zahlung\b/i.test(clean) ? "Barzahlung" : "",
-    date: readDate(String.raw`^[ \t]*(?:rechnungs|quittungs|beleg)[ \t-]*datum\b`) || readDate(String.raw`^[ \t]*datum\b`) || receiptDate,
+    date: readDate(String.raw`^[ \t]*(?:rechnungs?|rechungs?|quittungs?|beleg)[ \t.-]*datum\b`) || readDate(String.raw`^[ \t]*datum\b`) || receiptDate,
     serviceDate: readDate(String.raw`^[ \t]*(?:liefer(?:ungs)?[ \t/-]*(?:leistungs[ \t-]*)?|leistungs[ \t-]*)datum\b`) || receiptDate,
     payment: paid ? "paid" : /\büberweisung\b/i.test(clean) ? "open" : ""
   };
@@ -427,12 +428,12 @@ export function setupInvoice({canUse, preparePhoto}) {
   let scannedTillReceipt = false;
   let sourceTaxes = [];
   const status = byId("invoiceStatus");
-  const numberHome = byId("invoiceNumberHome");
-  const numberField = numberHome.firstElementChild;
-  const missingNumber = byId("invoiceMissingNumber");
-  function resetNumberField() {
-    numberHome.append(numberField);
-    missingNumber.hidden = true;
+  const missingMetadata = byId("invoiceMissingMetadata");
+  const metadataHomes = [...form.querySelectorAll("[data-invoice-metadata-home]")]
+    .map(home => ({home, label:home.firstElementChild, input:form.elements[home.dataset.invoiceMetadataHome]}));
+  function resetMetadataFields() {
+    for (const {home,label} of metadataHomes) home.append(label);
+    missingMetadata.hidden = true;
   }
   const missingTaxPanel = byId("invoiceMissingTax");
   const bulkTax = byId("invoiceBulkTax");
@@ -463,13 +464,14 @@ export function setupInvoice({canUse, preparePhoto}) {
 
     const invalid = [...form.elements].find(input =>
       input.willValidate && !input.validity.valid && !recipientFields.includes(input.name));
+    for (const {label,input} of metadataHomes) {
+      if (!input.validity.valid && label.parentElement !== missingMetadata) missingMetadata.append(label);
+    }
+    missingMetadata.hidden = !missingMetadata.childElementCount;
     if (invalid) {
-      if (invalid.name === "number") {
-        if (missingNumber.hidden) {
-          missingNumber.append(numberField);
-          missingNumber.hidden = false;
-        }
-        status.textContent = "Rechnungsnummer nicht erkannt. Bitte die Nummer vom Originalbon eingeben.";
+      if (missingMetadata.contains(invalid)) {
+        const label = invalid.labels[0].firstChild.textContent.trim();
+        status.textContent = "Bitte vom Originalbon übernehmen: " + label + ".";
         return;
       }
       correction.hidden = false;
@@ -708,7 +710,7 @@ export function setupInvoice({canUse, preparePhoto}) {
 
   async function scanInvoice(image) {
     const scan = ++session;
-    resetNumberField();
+    resetMetadataFields();
     photo.disabled = startScan.disabled = pickPhoto.disabled = openCrop.disabled = true;
     openCrop.hidden = false;
     rowsNode.replaceChildren();
@@ -755,7 +757,8 @@ export function setupInvoice({canUse, preparePhoto}) {
         scans.push(await readInvoiceScan(worker, mode === "page" ? prepared : prepareReceiptPhoto(prepared, mode)));
       }
       const footerImage = receipt || prepared;
-      if (!chooseInvoiceScan(scans).metadata.number && footerImage?.width && footerImage?.height
+      const headerFields = chooseInvoiceScan(scans).metadata;
+      if ((!headerFields.number || !headerFields.date || !headerFields.serviceDate) && footerImage?.width && footerImage?.height
         && scan === session && canUse()) {
         await worker.setParameters({tessedit_pageseg_mode:"11"});
         const header = await readInvoiceScan(worker, footerImage, {rectangle:{
@@ -875,7 +878,7 @@ export function setupInvoice({canUse, preparePhoto}) {
     openCrop.disabled = false;
     clearCrop();
     form.reset();
-    resetNumberField();
+    resetMetadataFields();
     applyTax.disabled = true;
     sourceTaxes = [];
     scannedTillReceipt = false;
