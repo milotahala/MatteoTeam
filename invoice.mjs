@@ -48,14 +48,16 @@ function normalizeReceiptMoney(line) {
 
 export function parseInvoice(text) {
   const lines = text.split(/\r?\n/).map(line => normalizeReceiptMoney(line.trim()));
-  const taxLine = /^[=~_ .-]*(?:([A-Z])[A-Z]?\s*)?(0|7|19)\s*%?\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})(?:\s+.*)?$/i;
+  const taxLine = /^[=~_ .|:-]*(?:([A-Z])[A-Z]?\s*)?(0|7|19)\s*%?\s+([\d.]+,\d{2})\s*€?\s+([\d.]+,\d{2})\s*€?\s+([\d.]+,\d{2})(?:\s*€)?(?:\s+.*)?$/i;
   const sourceTaxes = [];
   for (const line of lines) {
     const tax = taxLine.exec(line);
     if (!tax) continue;
     const [, code, rate, net, vat, gross] = tax;
     const [netCents, vatCents, grossCents] = [net, vat, gross].map(value => Math.round(decimal(value) * 100));
-    if (netCents + vatCents === grossCents) sourceTaxes.push({code:code?.toUpperCase(), rate, net:netCents, vat:vatCents, gross:grossCents});
+    if (netCents + vatCents === grossCents) {
+      sourceTaxes.push({code:code?.toUpperCase(), rate, net:netCents, vat:vatCents, gross:grossCents});
+    }
   }
   const taxRates = [...new Set(sourceTaxes.map(tax => tax.rate))];
   const rows = [];
@@ -143,13 +145,32 @@ export function evaluateInvoiceScan(text) {
   return {text, parsed, metadata, balanced, score};
 }
 
-async function readInvoiceScan(worker, image) {
-  const result = await worker.recognize(image);
+async function readInvoiceScan(worker, image, options) {
+  const result = await worker.recognize(image, options);
   return evaluateInvoiceScan(result.data.text);
 }
 
+function completeSingleTax(scan, taxReads) {
+  const {rows, discount, printedTotal, sourceTaxes} = scan.parsed;
+  if (!rows.length || !rows.some(row => !row.tax) || sourceTaxes.length > 1) return scan;
+  const gross = rows.reduce((sum,row) => sum + Math.round(decimal(row.quantity) * decimal(row.price) * 100), 0)
+    - Math.round(decimal(discount || "0") * 100);
+  if (!(gross > 0) || (printedTotal && Math.round(decimal(printedTotal) * 100) !== gross)) return scan;
+  // Only accept a single printed VAT group that accounts for the complete receipt.
+  if (taxReads.some(taxes => taxes.length > 1 && taxes.reduce((sum,tax) => sum + tax.gross,0) === gross)) return scan;
+  const candidates = taxReads.filter(taxes => taxes.length === 1 && taxes[0].gross === gross)
+    .map(taxes => taxes[0]).filter(tax => Math.abs(tax.net - Math.round(gross * 100 / (100 + Number(tax.rate)))) <= 1);
+  const rate = candidates[0]?.rate;
+  if (!rate || candidates.some(tax => tax.rate !== rate) || rows.some(row => row.tax && row.tax !== rate)) return scan;
+  return {...scan, balanced:true, score:scan.score + 10000, parsed:{
+    ...scan.parsed, rows:rows.map(row => ({...row,tax:rate})), sourceTaxes:[candidates[0]]
+  }};
+}
+
 export function chooseInvoiceScan(scans) {
-  const best = scans.reduce((previous, scan) => scan.score > previous.score ? scan : previous);
+  const taxReads = scans.map(scan => scan.parsed.sourceTaxes);
+  const completed = scans.map(scan => completeSingleTax(scan,taxReads));
+  const best = completed.reduce((previous, scan) => scan.score > previous.score ? scan : previous);
   const metadata = {...best.metadata};
   for (const scan of scans) {
     for (const [field, value] of Object.entries(scan.metadata)) {
@@ -659,6 +680,17 @@ export function setupInvoice({canUse, preparePhoto}) {
         if (scan !== session || !canUse()) return;
         if (mode === "page") await worker.setParameters({tessedit_pageseg_mode:"3"});
         scans.push(await readInvoiceScan(worker, mode === "page" ? prepared : prepareReceiptPhoto(prepared, mode)));
+      }
+      const current = chooseInvoiceScan(scans);
+      const footerImage = receipt || prepared;
+      if (current.parsed.rows.some(row => !row.tax) && footerImage?.width && footerImage?.height
+        && scan === session && canUse()) {
+        const top = Math.floor(footerImage.height * .45);
+        await worker.setParameters({tessedit_pageseg_mode:"6"});
+        const footer = await readInvoiceScan(worker, footerImage, {rectangle:{
+          left:0, top, width:footerImage.width, height:footerImage.height - top
+        }});
+        scans.push({...footer, score:-1, parsed:{...footer.parsed, rows:[]}});
       }
       if (scan !== session || !canUse()) return;
       const {text, parsed, metadata} = chooseInvoiceScan(scans);
