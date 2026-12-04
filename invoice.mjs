@@ -283,6 +283,56 @@ function prepareReceiptPhoto(canvas, threshold = 174) {
   return output;
 }
 
+export function receiptPerspective(corners) {
+  const [[x0,y0],[x1,y1],[x2,y2],[x3,y3]] = corners;
+  const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3;
+  const dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
+  const determinant = dx1 * dy2 - dx2 * dy1;
+  if (Math.abs(determinant) < 1e-8) throw new Error("Ungültige Ecken");
+  const g = (dx3 * dy2 - dx2 * dy3) / determinant;
+  const h = (dx1 * dy3 - dx3 * dy1) / determinant;
+  return {a:x1 - x0 + g*x1,b:x3 - x0 + h*x3,c:x0,d:y1 - y0 + g*y1,e:y3 - y0 + h*y3,f:y0,g,h};
+}
+
+function straightenReceipt(image, corners) {
+  const ratio = Math.min(1, 2000 / image.naturalWidth, 3000 / image.naturalHeight);
+  const input = document.createElement("canvas");
+  input.width = Math.max(1, Math.round(image.naturalWidth * ratio));
+  input.height = Math.max(1, Math.round(image.naturalHeight * ratio));
+  const source = input.getContext("2d", {willReadFrequently:true});
+  source.drawImage(image, 0, 0, input.width, input.height);
+  const sourcePixels = source.getImageData(0, 0, input.width, input.height).data;
+  const points = corners.map(([x,y]) => [x * (input.width - 1), y * (input.height - 1)]);
+  const distance = (a,b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const output = document.createElement("canvas");
+  output.width = Math.max(2, Math.round(Math.max(distance(points[0],points[1]),distance(points[3],points[2]))));
+  output.height = Math.max(2, Math.round(Math.max(distance(points[0],points[3]),distance(points[1],points[2]))));
+  const target = output.getContext("2d");
+  const result = target.createImageData(output.width, output.height);
+  const {a,b,c,d,e,f,g,h} = receiptPerspective(points);
+  for (let y = 0; y < output.height; y++) {
+    const v = y / (output.height - 1);
+    for (let x = 0; x < output.width; x++) {
+      const u = x / (output.width - 1);
+      const w = g*u + h*v + 1;
+      const sx = Math.min(input.width - 1, Math.max(0,(a*u + b*v + c) / w));
+      const sy = Math.min(input.height - 1, Math.max(0,(d*u + e*v + f) / w));
+      const ix = Math.floor(sx), iy = Math.floor(sy);
+      const right = Math.min(ix + 1,input.width - 1), bottom = Math.min(iy + 1,input.height - 1);
+      const fx = sx - ix, fy = sy - iy;
+      const dest = (y * output.width + x) * 4;
+      for (let channel = 0; channel < 3; channel++) {
+        const topValue = sourcePixels[(iy * input.width + ix) * 4 + channel] * (1-fx) + sourcePixels[(iy * input.width + right) * 4 + channel] * fx;
+        const bottomValue = sourcePixels[(bottom * input.width + ix) * 4 + channel] * (1-fx) + sourcePixels[(bottom * input.width + right) * 4 + channel] * fx;
+        result.data[dest + channel] = topValue * (1-fy) + bottomValue * fy;
+      }
+      result.data[dest + 3] = 255;
+    }
+  }
+  target.putImageData(result, 0, 0);
+  return new Promise(resolve => output.toBlob(resolve, "image/png"));
+}
+
 export function setupInvoice({canUse, preparePhoto}) {
   const byId = id => document.getElementById(id);
   const form = byId("invoiceForm");
@@ -458,37 +508,43 @@ export function setupInvoice({canUse, preparePhoto}) {
   const cropFrame = byId("invoiceCropFrame");
   const cropApply = byId("invoiceCropApply");
   const cropStatus = byId("invoiceCropStatus");
-  let crop = {left:0, top:0, right:1, bottom:1};
+  const handles = new Map([...cropFrame.querySelectorAll("button")].map(handle => [handle.dataset.corner,handle]));
+  const cornerOrder = ["tl","tr","br","bl"];
+  const initialCrop = () => [[.06,.04],[.94,.04],[.94,.96],[.06,.96]];
+  let crop = initialCrop();
 
   function drawCrop() {
-    Object.assign(cropFrame.style, {
-      left:crop.left * 100 + "%", top:crop.top * 100 + "%",
-      width:(crop.right - crop.left) * 100 + "%", height:(crop.bottom - crop.top) * 100 + "%"
-    });
+    byId("invoiceCropOutline").setAttribute("points",crop.map(([x,y]) => (x*100) + "," + (y*100)).join(" "));
+    for (const [index,corner] of cornerOrder.entries()) {
+      handles.get(corner).style.left = crop[index][0] * 100 + "%";
+      handles.get(corner).style.top = crop[index][1] * 100 + "%";
+    }
   }
-  function moveCorner(corner, x, y) {
-    const gap = .06;
-    if (corner.endsWith("l")) crop.left = Math.max(0, Math.min(crop.right - gap, x));
-    else crop.right = Math.min(1, Math.max(crop.left + gap, x));
-    if (corner.startsWith("t")) crop.top = Math.max(0, Math.min(crop.bottom - gap, y));
-    else crop.bottom = Math.min(1, Math.max(crop.top + gap, y));
+  function moveCorner(index, x, y) {
+    const next = crop.slice();
+    next[index] = [Math.min(.995,Math.max(.005,x)),Math.min(.995,Math.max(.005,y))];
+    const convex = next.every(([ax,ay], i) => {
+      const [bx,by] = next[(i + 1) % 4], [cx,cy] = next[(i + 2) % 4];
+      return (bx-ax)*(cy-by) - (by-ay)*(cx-bx) > .002;
+    });
+    if (!convex) return;
+    crop = next;
     drawCrop();
   }
-  for (const handle of cropFrame.querySelectorAll("button")) {
-    const corner = handle.dataset.corner;
+  for (const [index,corner] of cornerOrder.entries()) {
+    const handle = handles.get(corner);
     handle.addEventListener("pointerdown", event => handle.setPointerCapture(event.pointerId));
     handle.addEventListener("pointermove", event => {
       if (!handle.hasPointerCapture(event.pointerId)) return;
       const rect = cropImage.getBoundingClientRect();
-      if (rect.width && rect.height) moveCorner(corner, (event.clientX - rect.left) / rect.width,
+      if (rect.width && rect.height) moveCorner(index, (event.clientX - rect.left) / rect.width,
         (event.clientY - rect.top) / rect.height);
     });
     handle.addEventListener("keydown", event => {
       const offset = {ArrowLeft:[-.01,0],ArrowRight:[.01,0],ArrowUp:[0,-.01],ArrowDown:[0,.01]}[event.key];
       if (!offset) return;
       event.preventDefault();
-      moveCorner(corner, crop[corner.endsWith("l") ? "left" : "right"] + offset[0],
-        crop[corner.startsWith("t") ? "top" : "bottom"] + offset[1]);
+      moveCorner(index, crop[index][0] + offset[0], crop[index][1] + offset[1]);
     });
   }
   function clearCrop() {
@@ -516,7 +572,7 @@ export function setupInvoice({canUse, preparePhoto}) {
     if (!canUse() || !originalPhoto || photo.disabled) return;
     clearTimeout(buildTimer);
     clearCrop();
-    crop = {left:0, top:0, right:1, bottom:1};
+    crop = initialCrop();
     const selectedUrl = cropUrl = URL.createObjectURL(originalPhoto);
     cropApply.disabled = true;
     cropStatus.textContent = "";
@@ -535,12 +591,7 @@ export function setupInvoice({canUse, preparePhoto}) {
     const selectedUrl = cropUrl;
     cropApply.disabled = true;
     try {
-      const {naturalWidth, naturalHeight} = cropImage;
-      const left = Math.floor(crop.left * naturalWidth);
-      const top = Math.floor(crop.top * naturalHeight);
-      const width = Math.ceil(crop.right * naturalWidth) - left;
-      const height = Math.ceil(crop.bottom * naturalHeight) - top;
-      const image = await captureRegion(cropImage, left, top, width, height);
+      const image = await straightenReceipt(cropImage, crop);
       if (cropUrl !== selectedUrl || !cropDialog.open || !canUse()) return;
       if (!image) throw new Error();
       clearCrop();

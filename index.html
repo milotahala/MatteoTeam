@@ -284,18 +284,25 @@
     #invoiceActions[hidden],#invoiceCorrection[hidden],#invoiceReference[hidden],#invoiceOpenCrop[hidden]{display:none}
     #invoiceCropDialog{width:min(96vw,580px);max-height:92dvh;background:#12243a;color:#fff;border:1px solid #49617e;border-radius:16px;padding:14px}
     #invoiceCropDialog::backdrop{background:#050b15d9}
+    #invoiceCameraFrame{position:absolute;inset:5% 13%;border:2px solid #62eac8;box-shadow:0 0 0 120vmax #0008;pointer-events:none}
+    #invoiceCameraFrame i,#invoiceCropFrame button::after{width:16px;height:16px;border:2px solid #12243a;border-radius:50%;background:#62eac8;box-shadow:0 0 5px #000b}
+    #invoiceCameraFrame i{position:absolute;transform:translate(-50%,-50%)}
+    #invoiceCameraFrame i:nth-child(2),#invoiceCameraFrame i:nth-child(4){left:100%}
+    #invoiceCameraFrame i:nth-child(3),#invoiceCameraFrame i:nth-child(4){top:100%}
+    #invoiceCameraFrame i:nth-child(1),#invoiceCameraFrame i:nth-child(3){left:0}
+    #invoiceCameraFrame i:nth-child(1),#invoiceCameraFrame i:nth-child(2){top:0}
+    #invoiceCropFrame{position:absolute;inset:0;pointer-events:none}
+    #invoiceCropFrame svg{position:absolute;inset:0;width:100%;height:100%}
+    #invoiceCropFrame polygon{fill:#62eac827;stroke:#62eac8;stroke-width:2;vector-effect:non-scaling-stroke}
+    #invoiceCropFrame button{position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;touch-action:none;pointer-events:auto}
+    #invoiceCropFrame button::after{content:"";display:block}
+    #invoiceCropFrame button:focus-visible,#invoiceCropFrame button:active{outline:2px solid #65d8ff;outline-offset:-3px}
     #invoiceCameraDialog{width:min(96vw,580px);max-height:92dvh;background:#12243a;color:white;border:1px solid #49617e;border-radius:16px;padding:14px}
     #invoiceCameraDialog::backdrop{background:#050b15d9}
     #invoiceCameraStage{position:relative;width:fit-content;margin:12px auto;overflow:hidden}
     #invoiceCameraVideo{display:block;width:auto;height:auto;max-width:100%;max-height:62dvh;background:#050b15}
-    #invoiceCameraFrame{position:absolute;inset:5% 13%;border:2px solid #65d8ff;box-shadow:0 0 0 120vmax #0008;pointer-events:none}
     #invoiceCropStage{position:relative;width:fit-content;margin:12px auto;overflow:hidden}
     #invoiceCropImage{display:block;width:auto;height:auto;max-width:100%;max-height:60dvh}
-    #invoiceCropFrame{position:absolute;border:2px solid #65d8ff;box-shadow:0 0 0 120vmax #0008;pointer-events:none}
-    #invoiceCropFrame button{position:absolute;width:44px;height:44px;border:0;background:transparent;touch-action:none;pointer-events:auto}
-    #invoiceCropFrame button::after{content:"";display:block;width:14px;height:14px;border:2px solid #12243a;border-radius:50%;background:#65d8ff}
-    #invoiceCropFrame [data-corner^="t"]{top:-13px} #invoiceCropFrame [data-corner^="b"]{bottom:-13px}
-    #invoiceCropFrame [data-corner$="l"]{left:-13px} #invoiceCropFrame [data-corner$="r"]{right:-13px}
     th,td{
       padding:10px 9px;
       border-bottom:1px solid #263549;
@@ -918,7 +925,7 @@
               <p>Halte den ganzen Bon mit Datum, Positionen und Gesamtbetrag in den blauen Rahmen.</p>
               <div id="invoiceCameraStage">
                 <video id="invoiceCameraVideo" autoplay playsinline muted></video>
-                <div id="invoiceCameraFrame"></div>
+                <div id="invoiceCameraFrame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
               </div>
               <p id="invoiceCameraStatus" role="status"></p>
               <div class="row" style="flex-wrap:wrap">
@@ -927,11 +934,12 @@
               </div>
             </dialog>
             <dialog id="invoiceCropDialog" aria-labelledby="invoiceCropTitle">
-              <h3 id="invoiceCropTitle">Bon zuschneiden</h3>
-              <p>Ziehe die Ecken um den ganzen Bon, inklusive Datum und Gesamtbetrag.</p>
+              <h3 id="invoiceCropTitle">Ränder anpassen</h3>
+              <p>Ziehe die vier grünen Punkte einzeln an die Ränder des Bons.</p>
               <div id="invoiceCropStage">
                 <img id="invoiceCropImage" alt="Foto zum Zuschneiden" draggable="false">
                 <div id="invoiceCropFrame">
+                  <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon id="invoiceCropOutline"></polygon></svg>
                   <button type="button" class="corner" data-corner="tl" aria-label="Obere linke Ecke"></button>
                   <button type="button" class="corner" data-corner="tr" aria-label="Obere rechte Ecke"></button>
                   <button type="button" class="corner" data-corner="bl" aria-label="Untere linke Ecke"></button>
@@ -1850,7 +1858,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script type="module">
-    import {setupInvoice} from "./invoice.mjs?v=11";
+    import {setupInvoice} from "./invoice.mjs?v=12";
     import {DEPARTMENTS, normalizeName, shiftIntervals, shiftTotals, expandStart, combineSectorDays, personDays, parsePhotoWords, preparePhoto} from './weekly-plan.mjs';
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
     import {
