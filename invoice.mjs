@@ -26,7 +26,10 @@ export function parseInvoiceMetadata(text) {
   const paid = /\b(?:karten\s*zahlung|bar\s*zahlung|bereits bezahlt)\b/i.test(clean);
   const receiptDate = paid ? readDate(String.raw`^[ \t]*(?=\d{1,2}[./-]\d{1,2}[./-]\d{2,4}[,.]?[ \t]+\d{1,2}:\d{2})`) : "";
   const time = /\b(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\b/.exec(clean)?.[0] || "";
-  const taxNumber = /\b(?:steue[r]?\s*[-.]?\s*(?:nr\.?|nummer)|st\.?\s*[-.]?\s*nr\.?)\s*[:=]?\s*(\d{2,4}\s*\/\s*\d{3,5}\s*\/\s*\d{3,6})/i.exec(clean)?.[1]?.replace(/\s/g,"") || "";
+  const labeledTax = /\b(?:steue[r]?\s*[-.]?\s*(?:nr\.?|nummer)|st\.?\s*[-.]?\s*nr\.?)\s*[:=]?\s*(\d{2,4}\s*[/|]\s*\d{3,5}\s*[/|]\s*\d{3,6})/i.exec(clean)?.[1];
+  const header = clean.split(/^\s*(?:rechn?ung|quittung|beleg)\b/im)[0].split(/\r?\n/).slice(0,12).join("\n");
+  const headerTax = /^\s*(\d{2,4}\s*[/|]\s*\d{3,5}\s*[/|]\s*\d{3,6})\s*$/m.exec(header)?.[1];
+  const taxNumber = (labeledTax || headerTax || "").replace(/\s/g,"").replace(/\|/g,"/");
   return {
     number, time, taxNumber, paymentMethod: /\bkarten\s*zahlung\b/i.test(clean) ? "Kartenzahlung" : /\bbar\s*zahlung\b/i.test(clean) ? "Barzahlung" : "",
     date: readDate(String.raw`^[ \t]*(?:rechnungs|quittungs|beleg)[ \t-]*datum\b`) || readDate(String.raw`^[ \t]*datum\b`) || receiptDate,
@@ -35,9 +38,16 @@ export function parseInvoiceMetadata(text) {
   };
 }
 
+function normalizeReceiptMoney(line) {
+  return line
+    .replace(/(^|[^\d.,])([Il|\]])(?=\s*[,.;:‚]\s*\d{2}(?!\d))/g, (_, prefix) => prefix + "1")
+    .replace(/(\d)\s*[,.;:‚]\s*(\d{2})(?![\d.,])/g, "$1,$2")
+    .replace(/(\d+)\s+(\d{2})\s*(?=[€¢])/g, "$1,$2");
+}
+
 export function parseInvoice(text) {
-  const lines = text.split(/\r?\n/).map(line => line.trim().replace(/(\d)\s*[,;:]\s*(\d{2})(?!\d)/g, "$1,$2"));
-  const taxLine = /^(?:([A-Z])\s+)?(0|7|19)\s*%?\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})(?:\s+.*)?$/i;
+  const lines = text.split(/\r?\n/).map(line => normalizeReceiptMoney(line.trim()));
+  const taxLine = /^[=~_ .-]*(?:([A-Z])[A-Z]?\s*)?(0|7|19)\s*%?\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})(?:\s+.*)?$/i;
   const sourceTaxes = [];
   for (const line of lines) {
     const tax = taxLine.exec(line);
@@ -51,19 +61,25 @@ export function parseInvoice(text) {
   const toCents = value => /^\d+$/.test(value) ? Number(value) : Math.round(decimal(value) * 100);
   for (const line of lines) {
     if (taxLine.test(line)) continue;
-    const receipt = /^[._| ]*([\dIl|]+)\s*[x×]\s*(.+)$/u.exec(line);
-    const prices = receipt && /(?<![\d.,])([\d.]+,\d{2})\s*[€e¢]?\s+([\d.]+,\d{2})\s*[€e¢]?\s*([A-Z]{1,2}|[268])?\s*$/.exec(receipt[2]);
+    const receipt = /^[._| ]*([\dIl|T]+)\s*[x×%]\s*(.+)$/iu.exec(line);
+    const prices = receipt && /(?<![\d.,])([\d.]+,\d{2})\s*[€e¢]?\s+([\d.]+,\d{2})\s*[€e¢]?\s*([A-Z]{1,2}|\d)?\s*$/.exec(receipt[2]);
     const table = /^(\S.*?)\s+(\d+(?:[,.]\d+)?)\s*(?:x|×)?\s+([\d.,]+)\s*€?\s+([\d.,]+)\s*€?$/.exec(line);
     if (!receipt && !table) continue;
+    const firstAmount = receipt?.[2].search(/\s+[\dIl|\]]+\s*(?:[,.;:‚]\s*\d{1,2}(?!\d)|[€¢])/);
+    const stop = prices?.index ?? (firstAmount >= 0 ? firstAmount : undefined);
     const [description, quantity, price, total, code] = receipt
-      ? [receipt[2].slice(0, prices?.index).replace(/[\s._|~=–—«*:+(-]+$/g, ""), receipt[1].replace(/[Il|]/g, "1"), prices?.[1] || "", prices?.[2] || "", prices?.[3]]
+      ? [receipt[2].slice(0, stop).replace(/[\s._|~=–—«*:+„“”()[\]-]+$/g, ""), receipt[1].replace(/[Il|T]/gi, "1"), prices?.[1] || "", prices?.[2] || "", prices?.[3]]
       : table.slice(1);
-    if (!/\p{L}/u.test(description) || /^(rabatt|total|summe|mwst|ust)\b/i.test(description)) continue;
+    if (!/\p{L}{2}/u.test(description) || /^(rabatt|total|summe|mwst|ust)\b/i.test(description)) continue;
     const cents = toCents(price);
     const lineTotal = toCents(total);
     const originalQuantity = decimal(quantity);
     const quantities = [originalQuantity];
     if (/^\d{3,}$/.test(quantity)) quantities.push(originalQuantity / 100);
+    if (receipt && /[Il|T]/i.test(receipt[1]) && cents > 0) {
+      const printedQuantity = lineTotal / cents;
+      if (Number.isInteger(printedQuantity) && printedQuantity >= 1 && printedQuantity <= 99) quantities.push(printedQuantity);
+    }
     const verifiedQuantity = quantities.find(value => Math.round(value * cents) === lineTotal);
     rows.push({
       description,
@@ -108,8 +124,9 @@ export function invoiceAmounts(rows, discount, sourceTaxes = []) {
   return {total, rebate, taxes};
 }
 
-function scoreScan(text) {
-  const {rows, discount, printedTotal, sourceTaxes} = parseInvoice(text);
+export function evaluateInvoiceScan(text) {
+  const parsed = parseInvoice(text);
+  const {rows, discount, printedTotal, sourceTaxes} = parsed;
   let balanced = false;
   try {
     const amounts = invoiceAmounts(rows, discount || "0", sourceTaxes);
@@ -120,8 +137,30 @@ function scoreScan(text) {
     // An incomplete scan remains available for manual review.
   }
   const metadata = parseInvoiceMetadata(text);
-  return {balanced, score: (balanced ? 10000 : 0) + rows.filter(row => row.price).length * 10
-    + Number(Boolean(metadata.number)) + Number(Boolean(metadata.date)) + Number(Boolean(sourceTaxes.length))};
+  const score = (balanced ? 10000 : 0) + rows.filter(row => row.price).length * 10
+    + Number(Boolean(metadata.number)) + Number(Boolean(metadata.date)) + Number(Boolean(sourceTaxes.length));
+  return {text, parsed, metadata, balanced, score};
+}
+
+async function readInvoiceScan(worker, image) {
+  const result = await worker.recognize(image);
+  return evaluateInvoiceScan(result.data.text);
+}
+
+export function chooseInvoiceScan(scans) {
+  const best = scans.reduce((previous, scan) => scan.score > previous.score ? scan : previous);
+  const metadata = {...best.metadata};
+  for (const scan of scans) {
+    for (const [field, value] of Object.entries(scan.metadata)) {
+      if (!metadata[field]) metadata[field] = value;
+    }
+  }
+  if (/^\d+$/.test(metadata.number)) {
+    const numbers = [...new Set(scans.map(scan => scan.metadata.number)
+      .filter(number => /^\d+$/.test(number) && number.startsWith(metadata.number) && number.length > metadata.number.length))];
+    if (numbers.length === 1) metadata.number = numbers[0];
+  }
+  return {...best, metadata};
 }
 
 function invoicePdf(fields, rows, amounts) {
@@ -218,11 +257,10 @@ export function receiptPaperBounds(data, width, height) {
   while (right < width - 1 && columnIsPaper(right + 1)) right++;
   const span = right - left + 1;
   if (span < width * .24 || span > width * .91 || height < span * 1.4) return null;
-  const padding = Math.ceil(span * .017);
-  return [Math.max(0, left - padding), Math.min(width, right + 1 + padding)];
+  return [left, right + 1];
 }
 
-function prepareReceiptPhoto(canvas, threshold = 171) {
+function prepareReceiptPhoto(canvas, threshold = 174) {
   if (!canvas?.getContext) return null;
   const context = canvas.getContext("2d", {willReadFrequently:true});
   const {width, height} = canvas;
@@ -237,7 +275,7 @@ function prepareReceiptPhoto(canvas, threshold = 171) {
   const pixels = target.getImageData(0, 0, output.width, height);
   for (let i = 0; i < pixels.data.length; i += 4) {
     const gray = .299 * pixels.data[i] + .587 * pixels.data[i + 1] + .114 * pixels.data[i + 2];
-    pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = gray < threshold ? 0 : 255;
+    pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = threshold ? (gray < threshold ? 0 : 255) : gray;
   }
   target.putImageData(pixels, 0, 0);
   return output;
@@ -252,6 +290,7 @@ export function setupInvoice({canUse, preparePhoto}) {
   const metadataSummary = byId("invoiceMetadata");
   const metadataFields = {number:"Rechnungsnummer", date:"Datum", time:"Uhrzeit", taxNumber:"Steuernummer", serviceDate:"Leistungsdatum"};
   let hasScanned = false;
+  let scannedTillReceipt = false;
   let sourceTaxes = [];
   function showMetadata() {
     metadataSummary.hidden = !hasScanned;
@@ -349,6 +388,7 @@ export function setupInvoice({canUse, preparePhoto}) {
     }
     const scan = ++session;
     hasScanned = false;
+    scannedTillReceipt = false;
     sourceTaxes = [];
     form.elements.printedTotal.value = "";
     form.elements.payment.value = "";
@@ -377,23 +417,24 @@ export function setupInvoice({canUse, preparePhoto}) {
       const prepared = await preparePhoto(image);
       const receipt = prepareReceiptPhoto(prepared);
       if (receipt) await worker.setParameters({tessedit_pageseg_mode:"6"});
-      let result = await worker.recognize(receipt || prepared);
+      const scans = [await readInvoiceScan(worker, receipt || prepared)];
       if (receipt) {
-        const first = scoreScan(result.data.text);
-        if (!first.balanced) {
-          const second = await worker.recognize(prepareReceiptPhoto(prepared, 174));
-          if (scoreScan(second.data.text).score > first.score) result = second;
+        for (const threshold of [0, 164]) {
+          const best = chooseInvoiceScan(scans);
+          if (best.balanced && best.metadata.number && best.metadata.taxNumber) break;
+          if (scan !== session || !canUse()) return;
+          scans.push(await readInvoiceScan(worker, prepareReceiptPhoto(prepared, threshold)));
         }
       }
       if (scan !== session || !canUse()) return;
-      byId("invoiceText").textContent = result.data.text;
-      const parsed = parseInvoice(result.data.text);
-      const metadata = parseInvoiceMetadata(result.data.text);
+      const {text, parsed, metadata} = chooseInvoiceScan(scans);
+      byId("invoiceText").textContent = text;
       sourceTaxes = parsed.sourceTaxes;
       form.elements.printedTotal.value = parsed.printedTotal || (sourceTaxes.length
         ? (sourceTaxes.reduce((sum,tax) => sum + tax.gross, 0) / 100).toFixed(2).replace(".", ",") : "");
       for (const [name,value] of Object.entries(metadata)) form.elements[name].value = value;
       hasScanned = true;
+      scannedTillReceipt = metadata.payment === "paid" && Boolean(metadata.time);
       showMetadata();
       rowsNode.replaceChildren();
       parsed.rows.forEach(addRow);
@@ -434,6 +475,10 @@ export function setupInvoice({canUse, preparePhoto}) {
       if (rows.some(row => !row.description)) throw new Error("Bitte jede Position beschreiben.");
       const amounts = invoiceAmounts(rows, fields.get("discount"), sourceTaxes);
       const printed = fields.get("printedTotal").trim();
+      if (scannedTillReceipt && !printed) {
+        metadataEdit.open = true;
+        throw new Error("Bitte den Gesamtbetrag vom Originalbon bestätigen.");
+      }
       if (printed && Math.round(decimal(printed) * 100) !== amounts.total - amounts.rebate) {
         metadataEdit.open = true;
         throw new Error("Die Summe der Positionen stimmt nicht mit dem Bon überein. Bitte Positionen, Rabatt und Bon-Gesamtbetrag vergleichen.");
@@ -485,6 +530,7 @@ export function setupInvoice({canUse, preparePhoto}) {
     form.reset();
     sourceTaxes = [];
     hasScanned = false;
+    scannedTillReceipt = false;
     metadataEdit.open = false;
     showMetadata();
     photo.disabled = false;

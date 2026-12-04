@@ -281,6 +281,11 @@
     .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
     .tableWrap{overflow:auto;border:1px solid var(--line);border-radius:18px}
     table{width:100%;border-collapse:collapse;min-width:930px}
+    #invoiceItems table{min-width:0;table-layout:fixed;font-size:clamp(11px,3.35vw,15px)}
+    #invoiceItems th,#invoiceItems td{padding:5px 4px;overflow-wrap:anywhere}
+    #invoiceItems th:first-child{width:44%}
+    #invoiceItems th:nth-child(2){width:12%}
+    #invoiceItems :is(th,td):not(:first-child){text-align:right}
     th,td{
       padding:10px 9px;
       border-bottom:1px solid #263549;
@@ -1810,7 +1815,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script type="module">
-    import {setupInvoice} from "./invoice.mjs?v=4";
+    import {setupInvoice} from "./invoice.mjs?v=5";
     import {DEPARTMENTS, normalizeName, shiftIntervals, shiftTotals, expandStart, combineSectorDays, personDays, parsePhotoWords, preparePhoto} from './weekly-plan.mjs';
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
     import {
