@@ -12,7 +12,7 @@ function decimal(value) {
 
 export function parseInvoiceMetadata(text) {
   const clean = text.replace(/[–—−]/g, "-");
-  const numberMatch = /\b(?:rechnung(?:s)?|rechung(?:s)?|rechn\.?|quittung(?:s)?|beleg)\s*[-.]?\s*(?:nr\.?|nummer|#)[\s:#.]*(?:\r?\n[ \t]*)?([A-Z0-9@][A-Z0-9@./-]*(?:[ \t]*[-/][ \t]*[A-Z0-9]+)*)/i.exec(clean);
+  const numberMatch = /\b(?:rechnung(?:s)?|rechung(?:s)?|recnung(?:s)?|rechn\.?|quittung(?:s)?|beleg)\s*[-.]?\s*(?:nr\.?|nummer|#)[\s:#.]*(?:\r?\n[ \t]*)?([A-Z0-9@][A-Z0-9@./-]*(?:[ \t]*[-/][ \t]*[A-Z0-9]+)*)/i.exec(clean);
   const tillNumber = /^\s*(?:rechun[ge]?|rechnun[ge]?)\s*[-.]?\s*(?:[NM]r\.?)\s*[:.]?\s*(\d{4,12})(?![\d/.,-])\s*$/im.exec(clean)?.[1];
   let number = (numberMatch?.[1] || tillNumber || "").replace(/\s/g, "").replace(/^@(?=\d)/, "0");
   if (!/\d/.test(number) || number.includes("@") || number.length > 60) number = "";
@@ -155,7 +155,8 @@ export function evaluateInvoiceScan(text) {
 
 async function readInvoiceScan(worker, image, options) {
   const result = await worker.recognize(image, options);
-  return evaluateInvoiceScan(result.data.text);
+  const closingLine = result.data.lines?.find(line => /vielen dank|auf wiedersehen/i.test(line.text));
+  return {...evaluateInvoiceScan(result.data.text), closingBottom:closingLine?.bbox?.y1};
 }
 
 function completeSinglePrice(scan, scans) {
@@ -313,7 +314,7 @@ export function receiptPaperBounds(data, width, height) {
     data[(Math.floor(height * (i + 1) / 20) * width + Math.floor(width / 2)) * 4 + 1]);
   centerLevels.sort((a,b) => a-b);
   const centerLight = centerLevels[14];
-  const minimumGreen = Math.min(122,Math.max(45,centerLight * .79));
+  const minimumGreen = Math.min(122,Math.max(45,centerLight * .73));
   const colorLimit = Math.min(43,Math.max(20,centerLight * .22));
   const columnIsPaper = x => {
     let count = 0;
@@ -825,14 +826,19 @@ export function setupInvoice({canUse, preparePhoto}) {
       const enhanced = enhanceReceiptPhoto(paper || prepared);
       await worker.setParameters({tessedit_pageseg_mode:"6"});
       scans.push(await readInvoiceScan(worker, enhanced));
-      const alternatives = paper ? ["paper"] : ["page"];
+      const closingBottom = scans[0].closingBottom;
+      const textHeight = Math.ceil(closingBottom + (enhanced?.height || 0) * .012);
+      const trimClosing = textHeight > enhanced?.height * .45 && textHeight < enhanced.height * .95;
+      const alternatives = trimClosing ? ["text"] : paper ? ["paper"] : ["page"];
       for (const mode of alternatives) {
         const best = chooseInvoiceScan(scans);
         if (best.balanced && best.metadata.number && best.metadata.date && best.metadata.serviceDate && best.metadata.payment) break;
         if (!active()) return;
         status.textContent = "Scan wird überprüft …";
         if (mode === "page") await worker.setParameters({tessedit_pageseg_mode:"3"});
-        scans.push(await readInvoiceScan(worker, mode === "page" ? prepared : paper));
+        scans.push(mode === "text"
+          ? await readInvoiceScan(worker, enhanced, {rectangle:{left:0,top:0,width:enhanced.width,height:textHeight}})
+          : await readInvoiceScan(worker, mode === "page" ? prepared : paper));
       }
       const needsRetry = candidate => !candidate.balanced || !candidate.metadata.number
         || !candidate.metadata.date || !candidate.metadata.serviceDate || !candidate.metadata.payment;
