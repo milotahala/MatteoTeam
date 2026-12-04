@@ -1,4 +1,5 @@
 
+const matteoLogo = "data:image/jpeg;base64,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";
 const euros = new Intl.NumberFormat("de-DE", {style:"currency", currency:"EUR"});
 const money = cents => euros.format(cents / 100).replace(/\u00a0/g, " ");
 
@@ -24,8 +25,10 @@ export function parseInvoiceMetadata(text) {
   }
   const paid = /\b(?:karten\s*zahlung|bar\s*zahlung|bereits bezahlt)\b/i.test(clean);
   const receiptDate = paid ? readDate(String.raw`^[ \t]*(?=\d{1,2}[./-]\d{1,2}[./-]\d{2,4}[,.]?[ \t]+\d{1,2}:\d{2})`) : "";
+  const time = /\b(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\b/.exec(clean)?.[0] || "";
+  const taxNumber = /\b(?:steue[r]?\s*[-.]?\s*(?:nr\.?|nummer)|st\.?\s*[-.]?\s*nr\.?)\s*[:=]?\s*(\d{2,4}\s*\/\s*\d{3,5}\s*\/\s*\d{3,6})/i.exec(clean)?.[1]?.replace(/\s/g,"") || "";
   return {
-    number,
+    number, time, taxNumber, paymentMethod: /\bkarten\s*zahlung\b/i.test(clean) ? "Kartenzahlung" : /\bbar\s*zahlung\b/i.test(clean) ? "Barzahlung" : "",
     date: readDate(String.raw`^[ \t]*(?:rechnungs|quittungs|beleg)[ \t-]*datum\b`) || readDate(String.raw`^[ \t]*datum\b`) || receiptDate,
     serviceDate: readDate(String.raw`^[ \t]*(?:liefer(?:ungs)?[ \t/-]*(?:leistungs[ \t-]*)?|leistungs[ \t-]*)datum\b`) || receiptDate,
     payment: paid ? "paid" : /\büberweisung\b/i.test(clean) ? "open" : ""
@@ -49,7 +52,7 @@ export function parseInvoice(text) {
   for (const line of lines) {
     if (taxLine.test(line)) continue;
     const receipt = /^[._| ]*([\dIl|]+)\s*[x×]\s*(.+)$/u.exec(line);
-    const prices = receipt && /(?<![\d.,])([\d.]+,\d{2})\s*[€e¢]?\s+([\d.]+,\d{2})\s*[€e¢]?\s*([A-Z]{1,2})?\s*$/.exec(receipt[2]);
+    const prices = receipt && /(?<![\d.,])([\d.]+,\d{2})\s*[€e¢]?\s+([\d.]+,\d{2})\s*[€e¢]?\s*([A-Z]{1,2}|[268])?\s*$/.exec(receipt[2]);
     const table = /^(\S.*?)\s+(\d+(?:[,.]\d+)?)\s*(?:x|×)?\s+([\d.,]+)\s*€?\s+([\d.,]+)\s*€?$/.exec(line);
     if (!receipt && !table) continue;
     const [description, quantity, price, total, code] = receipt
@@ -127,54 +130,74 @@ function invoicePdf(fields, rows, amounts) {
   const pdf = new Pdf();
   if (!pdf.autoTable) throw new Error("PDF-Tabellenmodul konnte nicht geladen werden.");
   const germanDate = date => date.split("-").reverse().join(".");
-  pdf.setFontSize(11);
+  pdf.addImage(matteoLogo, "JPEG", 135, 14, 25, 16.6);
+  pdf.setFontSize(10);
   pdf.text([
     "Pizzeria Ristorante Matteo GmbH", "Hunsrückenstraße 21 · 40213 Düsseldorf",
-    "rechnung@ez-buero.de · 0211 86930015"
-  ], 195, 21, {align:"right"});
-  let y = 53;
+    "E-Mail: rechnung@ez-buero.de", "Tel.: 0211 86930015",
+    ...(fields.get("taxNumber") ? ["Steuernummer: " + fields.get("taxNumber")] : [])
+  ], 135, 34);
+  let y = 58;
   for (const name of ["recipient", "street", "city"]) {
-    const lines = pdf.splitTextToSize(fields.get(name).trim(), 130);
+    const lines = pdf.splitTextToSize(fields.get(name).trim(), 110);
     pdf.text(lines, 15, y);
-    y += lines.length * 5;
+    y += lines.length * 4.5;
   }
-  pdf.setFontSize(16);
-  pdf.text("Rechnung", 15, y += 12);
-  pdf.setFontSize(10);
-  pdf.text(pdf.splitTextToSize("Rechnungsnummer: " + fields.get("number").trim(), 180), 15, y += 8);
-  pdf.text("Rechnungsdatum: " + germanDate(fields.get("date")), 15, y += 10);
-  pdf.text("Liefer- / Leistungsdatum: " + germanDate(fields.get("serviceDate")), 15, y += 6);
-  const options = {margin:{left:15,right:15,bottom:29}, styles:{fontSize:9}, headStyles:{fillColor:[128,32,31]}};
+  y = Math.max(y + 15, 88);
+  pdf.setFont("helvetica","bold");
+  const heading = pdf.splitTextToSize("Rechnung Nr.: " + fields.get("number").trim(), 180);
+  pdf.text(heading, 15, y);
+  pdf.setFont("helvetica","normal");
+  y += heading.length * 4.5;
+  const time = fields.get("time");
+  pdf.text("Datum: " + germanDate(fields.get("date")) + (time ? "   Uhrzeit: " + time : ""), 25, y);
+  pdf.text("Liefer- / Leistungsdatum: " + germanDate(fields.get("serviceDate")), 25, y += 4.5);
+
+  const options = {
+    theme:"plain", margin:{left:21,right:21,bottom:29},
+    styles:{fontSize:9,cellPadding:.65,textColor:0},
+    headStyles:{fontStyle:"bold",lineColor:80,lineWidth:{bottom:.2}},
+  };
   pdf.autoTable({
-    ...options, startY:y+7,
-    head:[["Bezeichnung", "Menge", "Einzelpreis brutto", "MwSt.", "Gesamt brutto"]],
-    body:rows.map(row => [row.description, row.quantity, money(Math.round(decimal(row.price) * 100)), row.tax + " %", money(row.gross)])
+    ...options, startY:y+7, rowPageBreak:"avoid",
+    head:[["Bezeichnung", "Menge", "Einzelpreis €", "Gesamtpreis €"]],
+    columnStyles:{1:{halign:"right"},2:{halign:"right"},3:{halign:"right"}},
+    body:rows.map(row => [row.description, row.quantity, money(Math.round(decimal(row.price) * 100)), money(row.gross)])
   });
-  pdf.autoTable({
-    ...options, startY:pdf.lastAutoTable.finalY+6,
-    head:[["MwSt.-Satz", "Netto", "Umsatzsteuer", "Brutto"]],
-    body:amounts.taxes
-  });
-  y = pdf.lastAutoTable.finalY + 9;
-  if (y > 229) {
+  y = pdf.lastAutoTable.finalY + 3;
+  const summaryHeight = Math.max(19, (amounts.taxes.length + 1) * 5.2);
+  if (y + summaryHeight + 44 > 267) {
     pdf.addPage();
     y = 21;
   }
-  pdf.text("Zwischensumme brutto: " + money(amounts.total), 195, y, {align:"right"});
-  pdf.text("Rabatt: " + money(amounts.rebate), 195, y += 6, {align:"right"});
+  pdf.autoTable({
+    ...options, startY:y, tableWidth:85,
+    head:[["%", "Netto", "Umsatzsteuer", "Brutto"]],
+    body:amounts.taxes
+  });
   pdf.setFont("helvetica","bold");
-  pdf.text("Gesamtbetrag: " + money(amounts.total - amounts.rebate), 195, y += 7, {align:"right"});
+  pdf.rect(120, y, 69, 19);
+  const totals = [["Summe",amounts.total],["Rabatt",amounts.rebate],["TOTAL",amounts.total - amounts.rebate]];
+  totals.forEach(([label,value], index) => {
+    pdf.text(label, 123, y + 5 + index * 6);
+    pdf.text(money(value), 186, y + 5 + index * 6, {align:"right"});
+  });
   pdf.setFont("helvetica","normal");
-  pdf.text(fields.get("payment") === "paid" ? "Bereits bezahlt." : "Bitte überweisen Sie den Gesamtbetrag unter Angabe der Rechnungsnummer.", 15, y + 10);
+  y = Math.max(y + 19, pdf.lastAutoTable.finalY) + 15;
+  const paymentText = fields.get("payment") === "paid"
+    ? ["Bereits bezahlt.", ...(fields.get("paymentMethod") ? ["Bezahlmittel: " + fields.get("paymentMethod")] : [])]
+    : ["Bitte überweisen Sie den Gesamtbetrag unter Angabe der Rechnungsnummer.", "Bezahlmittel: Überweisung"];
+  pdf.text(paymentText, 15, y);
+  pdf.text(["Mit freundlichen Grüßen","Team Pizzeria Ristorante Matteo GmbH"], 15, y+17);
   pdf.setFontSize(8);
   for (let page = 1; page <= pdf.getNumberOfPages(); page++) {
     pdf.setPage(page);
     pdf.text([
-      "Pizzeria Ristorante Matteo GmbH · Sitz Düsseldorf · Geschäftsführer Etem Zejnelji",
-      "HRB 88084 · USt-IdNr. DE326725186 · Stadtsparkasse Düsseldorf",
-      "IBAN DE09 3005 0110 1009 3524 67 · BIC DUSSDEDDXXX",
+      "Pizzeria Ristorante Matteo GmbH · Hunsrückenstraße 21 · 40213 Düsseldorf",
+      "Sitz Düsseldorf · Geschäftsführer Etem Zejnelji · HRB 88084 · USt-IdNr. DE326725186",
+      "Stadtsparkasse Düsseldorf · IBAN DE09 3005 0110 1009 3524 67 · BIC DUSSDEDDXXX",
       "Seite " + page + " / " + pdf.getNumberOfPages()
-    ], 15, 273);
+    ], 105, 273, {align:"center"});
   }
   return pdf.output("blob");
 }
@@ -227,14 +250,14 @@ export function setupInvoice({canUse, preparePhoto}) {
   const photo = byId("invoicePhoto");
   const metadataEdit = byId("invoiceMetadataEdit");
   const metadataSummary = byId("invoiceMetadata");
-  const metadataFields = {number:"Rechnungsnummer", date:"Rechnungsdatum", serviceDate:"Liefer- / Leistungsdatum"};
+  const metadataFields = {number:"Rechnungsnummer", date:"Datum", time:"Uhrzeit", taxNumber:"Steuernummer", serviceDate:"Leistungsdatum"};
   let hasScanned = false;
   let sourceTaxes = [];
   function showMetadata() {
     metadataSummary.hidden = !hasScanned;
     metadataSummary.textContent = hasScanned ? Object.entries(metadataFields).map(([name,label]) => {
       const value = form.elements[name].value;
-      return label + " " + (name !== "number" && value ? value.split("-").reverse().join(".") : value || "fehlt");
+      return label + " " + ((name === "date" || name === "serviceDate") && value ? value.split("-").reverse().join(".") : value || "fehlt");
     }).join(" · ") : "";
     const taxes = byId("invoiceOriginalTax");
     taxes.hidden = !sourceTaxes.length;
@@ -243,24 +266,51 @@ export function setupInvoice({canUse, preparePhoto}) {
   }
   form.addEventListener("invalid", event => {
     if (metadataEdit.contains(event.target)) metadataEdit.open = true;
+    if (byId("invoiceRowEdit").contains(event.target)) byId("invoiceRowEdit").open = true;
   }, true);
   const status = byId("invoiceStatus");
   const actions = ["invoicePreview", "invoiceDownload", "invoiceShare"].map(byId);
-  let file, pdfUrl, photoUrl, session = 0, loadingOcr;
+  let file, pdfUrl, photoUrl, session = 0, loadingOcr, buildTimer;
   const getRows = () => [...rowsNode.children].map(node => Object.fromEntries(
     [...node.querySelectorAll("input,select")].map(input => [input.name, input.value.trim()])
   ));
+  function formIsComplete() {
+    return [...form.elements].every(input => !input.willValidate || input.validity.valid);
+  }
+  function renderRows() {
+    const preview = byId("invoiceItems");
+    const rows = getRows().filter(row => row.description);
+    preview.hidden = !rows.length;
+    const body = preview.querySelector("tbody");
+    body.replaceChildren(...rows.map(row => {
+      const tr = document.createElement("tr");
+      const values = [row.description, row.quantity || "–", row.price || "prüfen",
+        row.quantity && row.price ? money(Math.round(decimal(row.quantity) * decimal(row.price) * 100)) : "–"];
+      for (const value of values) {
+        const td = document.createElement("td");
+        td.textContent = value;
+        td.style.padding = "4px";
+        tr.append(td);
+      }
+      return tr;
+    }));
+  }
   function refresh() {
     if (pdfUrl) URL.revokeObjectURL(pdfUrl);
     file = pdfUrl = null;
     actions.forEach(button => button.disabled = true);
-    byId("invoiceChecked").checked = false;
+    clearTimeout(buildTimer);
+    renderRows();
+    if (status.textContent.startsWith("PDF fertig")) status.textContent = "";
     const total = byId("invoiceTotal");
     try {
       const amounts = invoiceAmounts(getRows(), form.elements.discount.value);
       total.textContent = "Gesamtbetrag " + money(amounts.total - amounts.rebate);
     } catch {
       total.textContent = "";
+    }
+    if (!photo.disabled && formIsComplete()) {
+      buildTimer = setTimeout(() => buildPdf(), 250);
     }
   }
   function addRow(values = {}) {
@@ -302,6 +352,7 @@ export function setupInvoice({canUse, preparePhoto}) {
     sourceTaxes = [];
     form.elements.printedTotal.value = "";
     form.elements.payment.value = "";
+    form.elements.paymentMethod.value = "";
     for (const name of Object.keys(metadataFields)) form.elements[name].value = "";
     metadataEdit.open = false;
     showMetadata();
@@ -358,6 +409,7 @@ export function setupInvoice({canUse, preparePhoto}) {
       if (scan === session) {
         photo.disabled = false;
         photo.value = "";
+        refresh();
       }
       if (worker) await worker.terminate().catch(() => {});
     }
@@ -368,11 +420,11 @@ export function setupInvoice({canUse, preparePhoto}) {
   };
   form.addEventListener("input", event => {
     if (Object.hasOwn(metadataFields, event.target.name)) showMetadata();
-    if (event.target !== byId("invoiceChecked") && event.target !== photo) refresh();
+    if (event.target !== photo) refresh();
   });
-  form.addEventListener("submit", event => {
-    event.preventDefault();
-    if (!canUse() || photo.disabled) return;
+  function buildPdf() {
+    clearTimeout(buildTimer);
+    if (!canUse() || photo.disabled || !formIsComplete()) return;
     try {
       const fields = new FormData(form);
       for (const key of ["number","recipient","street","city"]) {
@@ -396,6 +448,10 @@ export function setupInvoice({canUse, preparePhoto}) {
     } catch (error) {
       status.textContent = error.message;
     }
+  }
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    buildPdf();
   });
   actions[0].onclick = () => {
     if (canUse() && pdfUrl) window.open(pdfUrl, "_blank", "noopener");

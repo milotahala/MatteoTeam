@@ -869,6 +869,9 @@
                 <label>Rechnungsnummer<input class="input" name="number" maxlength="60" required></label>
                 <label>Rechnungsdatum<input class="input" name="date" type="date" required></label>
                 <label>Liefer- / Leistungsdatum<input class="input" name="serviceDate" type="date" required></label>
+                <label>Uhrzeit<input class="input" name="time" maxlength="8" placeholder="HH:MM:SS" pattern="[0-9]{1,2}:[0-9]{2}(:[0-9]{2})?"></label>
+                <label>Steuernummer<input class="input" name="taxNumber" maxlength="30"></label>
+                <input type="hidden" name="paymentMethod">
                 <label>Gesamtbetrag laut Original (€)<input class="input" name="printedTotal" inputmode="decimal"></label>
                 </div>
               </details>
@@ -878,21 +881,28 @@
                 <label>Straße und Hausnummer<input class="input" name="street" maxlength="120" required></label>
                 <label>PLZ und Ort<input class="input" name="city" maxlength="120" required></label>
               </div>
-              <h3>Positionen</h3>
-              <div id="invoiceRows"></div>
-              <button id="invoiceAdd" class="ghost" type="button">+ Position</button>
-              <div class="row" style="flex-wrap:wrap;margin-top:12px">
-                <label>Rabatt brutto (€)<input class="input" name="discount" inputmode="decimal" value="0,00" required></label>
-                <label>Zahlungsstatus<select class="select" name="payment" required><option value="">Bitte auswählen</option><option value="open">Offen · Überweisung</option><option value="paid">Bereits bezahlt</option></select></label>
-                <output id="invoiceTotal" aria-live="polite"></output>
-              </div>
-              <p><label><input id="invoiceChecked" type="checkbox" required> Positionen, Steuer und Gesamtbetrag geprüft</label></p>
+              <p><output id="invoiceTotal" aria-live="polite"></output></p>
               <div class="row" style="flex-wrap:wrap">
                 <button class="btn" type="submit">PDF erstellen</button>
                 <button id="invoicePreview" class="ghost" type="button" disabled>PDF ansehen</button>
                 <button id="invoiceDownload" class="ghost" type="button" disabled>PDF herunterladen</button>
                 <button id="invoiceShare" class="ghost" type="button" disabled>Per E-Mail teilen</button>
               </div>
+              <div id="invoiceItems" style="overflow:auto;margin-top:12px" hidden>
+                <table style="width:100%;text-align:left">
+                  <thead><tr><th>Bezeichnung</th><th>Menge</th><th>Einzelpreis €</th><th>Gesamt</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <details id="invoiceRowEdit" style="margin-top:12px">
+                <summary>Positionen und Zahlung korrigieren</summary>
+                <div id="invoiceRows"></div>
+                <button id="invoiceAdd" class="ghost" type="button">+ Position</button>
+                <div class="row" style="flex-wrap:wrap;margin-top:12px">
+                  <label>Rabatt brutto (€)<input class="input" name="discount" inputmode="decimal" value="0,00" required></label>
+                  <label>Zahlungsstatus<select class="select" name="payment" required><option value="">Bitte auswählen</option><option value="open">Offen · Überweisung</option><option value="paid">Bereits bezahlt</option></select></label>
+                </div>
+              </details>
             </form>
             <template id="invoiceLine">
               <div class="row invoiceLine" style="flex-wrap:wrap;align-items:end;margin-bottom:8px">
@@ -1800,7 +1810,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script type="module">
-    import {setupInvoice} from "./invoice.mjs?v=3";
+    import {setupInvoice} from "./invoice.mjs?v=4";
     import {DEPARTMENTS, normalizeName, shiftIntervals, shiftTotals, expandStart, combineSectorDays, personDays, parsePhotoWords, preparePhoto} from './weekly-plan.mjs';
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
     import {
