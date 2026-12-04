@@ -23,15 +23,15 @@ export function parseInvoiceMetadata(text) {
     const date = new Date(iso + "T00:00:00Z");
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : "";
   }
-  const paid = /\b(?:karten\s*zahlung|bar\s*zahlung|bereits bezahlt)\b/i.test(clean);
-  const receiptDate = paid ? readDate(String.raw`^[ \t]*(?=\d{1,2}[./-]\d{1,2}[./-]\d{2,4}[,.]?[ \t]+\d{1,2}:\d{2})`) : "";
+  const paid = /\b(?:karten\s*[-.]?\s*zahlung|bar\s*[-.]?\s*zahlung|bereits bezahlt)\b/i.test(clean);
+  const receiptDate = paid ? readDate(String.raw`^[ \t]*(?=\d{1,2}[ \t]*[./-][ \t]*\d{1,2}[ \t]*[./-][ \t]*\d{2,4}[,.;]?[ \t]+\d{1,2}:\d{2})`) : "";
   const time = /\b(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\b/.exec(clean)?.[0] || "";
   const labeledTax = /\b(?:steue[r]?\s*[-.]?\s*(?:nr\.?|nummer)|st\.?\s*[-.]?\s*nr\.?)\s*[:=]?\s*(\d{2,4}\s*[/|]\s*\d{3,5}\s*[/|]\s*\d{3,6})/i.exec(clean)?.[1];
   const header = clean.split(/^\s*(?:rechn?ung|quittung|beleg)\b/im)[0].split(/\r?\n/).slice(0,12).join("\n");
   const headerTax = /^\s*(\d{2,4}\s*[/|]\s*\d{3,5}\s*[/|]\s*\d{3,6})\s*$/m.exec(header)?.[1];
   const taxNumber = (labeledTax || headerTax || "").replace(/\s/g,"").replace(/\|/g,"/");
   return {
-    number, time, taxNumber, paymentMethod: /\bkarten\s*zahlung\b/i.test(clean) ? "Kartenzahlung" : /\bbar\s*zahlung\b/i.test(clean) ? "Barzahlung" : "",
+    number, time, taxNumber, paymentMethod: /\bkarten\s*[-.]?\s*zahlung\b/i.test(clean) ? "Kartenzahlung" : /\bbar\s*[-.]?\s*zahlung\b/i.test(clean) ? "Barzahlung" : "",
     date: readDate(String.raw`^[ \t]*(?:rechnungs|quittungs|beleg)[ \t-]*datum\b`) || readDate(String.raw`^[ \t]*datum\b`) || receiptDate,
     serviceDate: readDate(String.raw`^[ \t]*(?:liefer(?:ungs)?[ \t/-]*(?:leistungs[ \t-]*)?|leistungs[ \t-]*)datum\b`) || receiptDate,
     payment: paid ? "paid" : /\büberweisung\b/i.test(clean) ? "open" : ""
@@ -298,7 +298,7 @@ export function setupInvoice({canUse, preparePhoto}) {
   let sourceTaxes = [];
   const status = byId("invoiceStatus");
   const actions = ["invoicePreview", "invoiceDownload", "invoiceShare"].map(byId);
-  let file, pdfUrl, photoUrl, session = 0, loadingOcr, buildTimer;
+  let file, pdfUrl, photoUrl, cropUrl, session = 0, loadingOcr, buildTimer;
   const getRows = () => [...rowsNode.children].map(node => Object.fromEntries(
     [...node.querySelectorAll("input,select")].map(input => [input.name, input.value.trim()])
   ));
@@ -308,13 +308,16 @@ export function setupInvoice({canUse, preparePhoto}) {
     actions.forEach(button => button.disabled = true);
     actionRow.hidden = true;
     clearTimeout(buildTimer);
-    if (photo.disabled || !photoUrl) return;
+    if (photo.disabled || cropUrl || !photoUrl) return;
 
     const invalid = [...form.elements].find(input =>
       input.willValidate && !input.validity.valid && !recipientFields.includes(input.name));
     if (invalid) {
       correction.hidden = false;
-      status.textContent = "Ein Teil des Bons war nicht lesbar. Bitte prüfe die Scandaten.";
+      const label = invalid.labels?.[0]?.firstChild?.textContent?.trim() || "Bon";
+      const index = [...rowsNode.children].indexOf(invalid.closest(".invoiceLine"));
+      status.textContent = "Bitte prüfen: " + label + (index < 0 ? "." : " bei Position " + (index + 1) + ".");
+      (index < 0 && !rowEdit.contains(invalid) ? metadataEdit : rowEdit).open = true;
       return;
     }
     if (recipientFields.some(name => !form.elements[name].value.trim())) {
@@ -350,9 +353,106 @@ export function setupInvoice({canUse, preparePhoto}) {
       throw error;
     });
   }
+  const cropDialog = byId("invoiceCropDialog");
+  const cropImage = byId("invoiceCropImage");
+  const cropFrame = byId("invoiceCropFrame");
+  const cropApply = byId("invoiceCropApply");
+  const cropStatus = byId("invoiceCropStatus");
+  let crop = {left:0, top:0, right:1, bottom:1};
+
+  function drawCrop() {
+    Object.assign(cropFrame.style, {
+      left:crop.left * 100 + "%", top:crop.top * 100 + "%",
+      width:(crop.right - crop.left) * 100 + "%", height:(crop.bottom - crop.top) * 100 + "%"
+    });
+  }
+  function moveCorner(corner, x, y) {
+    const gap = .06;
+    if (corner.endsWith("l")) crop.left = Math.max(0, Math.min(crop.right - gap, x));
+    else crop.right = Math.min(1, Math.max(crop.left + gap, x));
+    if (corner.startsWith("t")) crop.top = Math.max(0, Math.min(crop.bottom - gap, y));
+    else crop.bottom = Math.min(1, Math.max(crop.top + gap, y));
+    drawCrop();
+  }
+  for (const handle of cropFrame.querySelectorAll("button")) {
+    const corner = handle.dataset.corner;
+    handle.addEventListener("pointerdown", event => handle.setPointerCapture(event.pointerId));
+    handle.addEventListener("pointermove", event => {
+      if (!handle.hasPointerCapture(event.pointerId)) return;
+      const rect = cropImage.getBoundingClientRect();
+      if (rect.width && rect.height) moveCorner(corner, (event.clientX - rect.left) / rect.width,
+        (event.clientY - rect.top) / rect.height);
+    });
+    handle.addEventListener("keydown", event => {
+      const offset = {ArrowLeft:[-.01,0],ArrowRight:[.01,0],ArrowUp:[0,-.01],ArrowDown:[0,.01]}[event.key];
+      if (!offset) return;
+      event.preventDefault();
+      moveCorner(corner, crop[corner.endsWith("l") ? "left" : "right"] + offset[0],
+        crop[corner.startsWith("t") ? "top" : "bottom"] + offset[1]);
+    });
+  }
+  function clearCrop() {
+    if (cropUrl) URL.revokeObjectURL(cropUrl);
+    cropUrl = null;
+    cropImage.removeAttribute("src");
+    if (cropDialog.open) cropDialog.close();
+  }
+  cropDialog.addEventListener("close", () => {
+    if (!cropDialog.open && cropUrl) {
+      clearCrop();
+      refresh();
+    }
+  });
+  byId("invoiceCropCancel").onclick = () => cropDialog.close();
   photo.addEventListener("change", async () => {
     const image = photo.files[0];
+    photo.value = "";
     if (!canUse() || !image) return;
+    clearTimeout(buildTimer);
+    clearCrop();
+    crop = {left:0, top:0, right:1, bottom:1};
+    const selectedUrl = cropUrl = URL.createObjectURL(image);
+    cropApply.disabled = true;
+    cropStatus.textContent = "";
+    cropImage.src = selectedUrl;
+    drawCrop();
+    cropDialog.showModal();
+    try {
+      await cropImage.decode();
+      if (cropUrl === selectedUrl) cropApply.disabled = false;
+    } catch {
+      if (cropUrl === selectedUrl) cropStatus.textContent = "Das Foto konnte nicht geöffnet werden.";
+    }
+  });
+  cropApply.onclick = async () => {
+    if (!cropUrl || !canUse() || cropApply.disabled) return;
+    const selectedUrl = cropUrl;
+    cropApply.disabled = true;
+    try {
+      const {naturalWidth, naturalHeight} = cropImage;
+      const left = Math.floor(crop.left * naturalWidth);
+      const top = Math.floor(crop.top * naturalHeight);
+      const width = Math.ceil(crop.right * naturalWidth) - left;
+      const height = Math.ceil(crop.bottom * naturalHeight) - top;
+      const scale = Math.min(1, 2200 / width, 3200 / height);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      canvas.getContext("2d").drawImage(cropImage, left, top, width, height, 0, 0, canvas.width, canvas.height);
+      const image = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+      if (cropUrl !== selectedUrl || !cropDialog.open || !canUse()) return;
+      if (!image) throw new Error();
+      clearCrop();
+      await scanInvoice(image);
+    } catch {
+      if (cropUrl === selectedUrl) {
+        cropStatus.textContent = "Der Ausschnitt konnte nicht gelesen werden.";
+        cropApply.disabled = false;
+      }
+    }
+  };
+
+  async function scanInvoice(image) {
     const scan = ++session;
     photo.disabled = true;
     rowsNode.replaceChildren();
@@ -387,15 +487,16 @@ export function setupInvoice({canUse, preparePhoto}) {
       });
       const prepared = await preparePhoto(image);
       const receipt = prepareReceiptPhoto(prepared);
-      if (receipt) await worker.setParameters({tessedit_pageseg_mode:"6"});
+      // A manually cropped image already excludes most of the background.
+      await worker.setParameters({tessedit_pageseg_mode:"6"});
       const scans = [await readInvoiceScan(worker, receipt || prepared)];
-      if (receipt) {
-        for (const threshold of [0, 164]) {
-          const best = chooseInvoiceScan(scans);
-          if (best.balanced && best.metadata.number && best.metadata.taxNumber) break;
-          if (scan !== session || !canUse()) return;
-          scans.push(await readInvoiceScan(worker, prepareReceiptPhoto(prepared, threshold)));
-        }
+      const alternatives = receipt ? [0,164,"page"] : ["page"];
+      for (const mode of alternatives) {
+        const best = chooseInvoiceScan(scans);
+        if (best.balanced && best.metadata.number && best.metadata.date && best.metadata.serviceDate && best.metadata.payment) break;
+        if (scan !== session || !canUse()) return;
+        if (mode === "page") await worker.setParameters({tessedit_pageseg_mode:"3"});
+        scans.push(await readInvoiceScan(worker, mode === "page" ? prepared : prepareReceiptPhoto(prepared, mode)));
       }
       if (scan !== session || !canUse()) return;
       const {text, parsed, metadata} = chooseInvoiceScan(scans);
@@ -419,7 +520,7 @@ export function setupInvoice({canUse, preparePhoto}) {
       }
       if (worker) await worker.terminate().catch(() => {});
     }
-  });
+  }
   byId("invoiceAdd").onclick = () => {
     addRow().querySelector("input").focus();
     refresh();
@@ -493,6 +594,7 @@ export function setupInvoice({canUse, preparePhoto}) {
   addRow();
   return () => {
     session++;
+    clearCrop();
     form.reset();
     sourceTaxes = [];
     scannedTillReceipt = false;
