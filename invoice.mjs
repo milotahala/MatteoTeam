@@ -12,7 +12,7 @@ function decimal(value) {
 
 export function parseInvoiceMetadata(text) {
   const clean = text.replace(/[–—−]/g, "-");
-  const numberMatch = /\b(?:rechn?ung(?:s)?|quittung(?:s)?|beleg)\s*[-.]?\s*(?:nr\.?|nummer)[\s:#.]*(?:\r?\n[ \t]*)?([A-Z0-9@][A-Z0-9@./-]*(?:[ \t]*[-/][ \t]*[A-Z0-9]+)*)/i.exec(clean);
+  const numberMatch = /\b(?:rechnung(?:s)?|rechung(?:s)?|rechn\.?|quittung(?:s)?|beleg)\s*[-.]?\s*(?:nr\.?|nummer|#)[\s:#.]*(?:\r?\n[ \t]*)?([A-Z0-9@][A-Z0-9@./-]*(?:[ \t]*[-/][ \t]*[A-Z0-9]+)*)/i.exec(clean);
   let number = numberMatch?.[1].replace(/\s/g, "").replace(/^@(?=\d)/, "0") || "";
   if (!/\d/.test(number) || number.includes("@") || number.length > 60) number = "";
 
@@ -427,6 +427,13 @@ export function setupInvoice({canUse, preparePhoto}) {
   let scannedTillReceipt = false;
   let sourceTaxes = [];
   const status = byId("invoiceStatus");
+  const numberHome = byId("invoiceNumberHome");
+  const numberField = numberHome.firstElementChild;
+  const missingNumber = byId("invoiceMissingNumber");
+  function resetNumberField() {
+    numberHome.append(numberField);
+    missingNumber.hidden = true;
+  }
   const missingTaxPanel = byId("invoiceMissingTax");
   const bulkTax = byId("invoiceBulkTax");
   const applyTax = byId("invoiceApplyTax");
@@ -457,6 +464,14 @@ export function setupInvoice({canUse, preparePhoto}) {
     const invalid = [...form.elements].find(input =>
       input.willValidate && !input.validity.valid && !recipientFields.includes(input.name));
     if (invalid) {
+      if (invalid.name === "number") {
+        if (missingNumber.hidden) {
+          missingNumber.append(numberField);
+          missingNumber.hidden = false;
+        }
+        status.textContent = "Rechnungsnummer nicht erkannt. Bitte die Nummer vom Originalbon eingeben.";
+        return;
+      }
       correction.hidden = false;
       const label = invalid.labels?.[0]?.firstChild?.textContent?.trim() || "Bon";
       const index = [...rowsNode.children].indexOf(invalid.closest(".invoiceLine"));
@@ -693,6 +708,7 @@ export function setupInvoice({canUse, preparePhoto}) {
 
   async function scanInvoice(image) {
     const scan = ++session;
+    resetNumberField();
     photo.disabled = startScan.disabled = pickPhoto.disabled = openCrop.disabled = true;
     openCrop.hidden = false;
     rowsNode.replaceChildren();
@@ -738,8 +754,16 @@ export function setupInvoice({canUse, preparePhoto}) {
         if (mode === "page") await worker.setParameters({tessedit_pageseg_mode:"3"});
         scans.push(await readInvoiceScan(worker, mode === "page" ? prepared : prepareReceiptPhoto(prepared, mode)));
       }
-      const current = chooseInvoiceScan(scans);
       const footerImage = receipt || prepared;
+      if (!chooseInvoiceScan(scans).metadata.number && footerImage?.width && footerImage?.height
+        && scan === session && canUse()) {
+        await worker.setParameters({tessedit_pageseg_mode:"11"});
+        const header = await readInvoiceScan(worker, footerImage, {rectangle:{
+          left:0, top:0, width:footerImage.width, height:Math.ceil(footerImage.height * .58)
+        }});
+        scans.push({...header, score:-1, parsed:{...header.parsed, rows:[]}});
+      }
+      const current = chooseInvoiceScan(scans);
       if (current.parsed.rows.some(row => !row.tax) && footerImage?.width && footerImage?.height
         && scan === session && canUse()) {
         const top = Math.floor(footerImage.height * .45);
@@ -851,6 +875,7 @@ export function setupInvoice({canUse, preparePhoto}) {
     openCrop.disabled = false;
     clearCrop();
     form.reset();
+    resetNumberField();
     applyTax.disabled = true;
     sourceTaxes = [];
     scannedTillReceipt = false;
