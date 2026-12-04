@@ -862,12 +862,14 @@
               </details>
               <p id="invoiceStatus" role="status" aria-live="polite"></p>
               <p id="invoiceMetadata" hidden></p>
+              <p id="invoiceOriginalTax" hidden></p>
               <details id="invoiceMetadataEdit">
                 <summary>Rechnungsdaten korrigieren</summary>
                 <div class="row" style="flex-wrap:wrap">
                 <label>Rechnungsnummer<input class="input" name="number" maxlength="60" required></label>
                 <label>Rechnungsdatum<input class="input" name="date" type="date" required></label>
                 <label>Liefer- / Leistungsdatum<input class="input" name="serviceDate" type="date" required></label>
+                <label>Gesamtbetrag laut Original (€)<input class="input" name="printedTotal" inputmode="decimal"></label>
                 </div>
               </details>
               <h3>Rechnungsempfänger</h3>
@@ -1798,7 +1800,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script type="module">
-    import {setupInvoice} from "./invoice.mjs?v=2";
+    import {setupInvoice} from "./invoice.mjs?v=3";
     import {DEPARTMENTS, normalizeName, shiftIntervals, shiftTotals, expandStart, combineSectorDays, personDays, parsePhotoWords, preparePhoto} from './weekly-plan.mjs';
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
     import {

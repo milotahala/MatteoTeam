@@ -10,7 +10,7 @@ function decimal(value) {
 
 export function parseInvoiceMetadata(text) {
   const clean = text.replace(/[–—−]/g, "-");
-  const numberMatch = /\b(?:rechnung(?:s)?|quittung(?:s)?|beleg)\s*[-.]?\s*(?:nr\.?|nummer)[\s:#.]*(?:\r?\n[ \t]*)?([A-Z0-9@][A-Z0-9@./-]*(?:[ \t]*[-/][ \t]*[A-Z0-9]+)*)/i.exec(clean);
+  const numberMatch = /\b(?:rechn?ung(?:s)?|quittung(?:s)?|beleg)\s*[-.]?\s*(?:nr\.?|nummer)[\s:#.]*(?:\r?\n[ \t]*)?([A-Z0-9@][A-Z0-9@./-]*(?:[ \t]*[-/][ \t]*[A-Z0-9]+)*)/i.exec(clean);
   let number = numberMatch?.[1].replace(/\s/g, "").replace(/^@(?=\d)/, "0") || "";
   if (!/\d/.test(number) || number.includes("@") || number.length > 60) number = "";
 
@@ -22,25 +22,40 @@ export function parseInvoiceMetadata(text) {
     const date = new Date(iso + "T00:00:00Z");
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : "";
   }
+  const paid = /\b(?:karten\s*zahlung|bar\s*zahlung|bereits bezahlt)\b/i.test(clean);
+  const receiptDate = paid ? readDate(String.raw`^[ \t]*(?=\d{1,2}[./-]\d{1,2}[./-]\d{2,4}[,.]?[ \t]+\d{1,2}:\d{2})`) : "";
   return {
     number,
-    date: readDate(String.raw`^[ \t]*(?:rechnungs|quittungs|beleg)[ \t-]*datum\b`) || readDate(String.raw`^[ \t]*datum\b`),
-    serviceDate: readDate(String.raw`^[ \t]*(?:liefer(?:ungs)?[ \t/-]*(?:leistungs[ \t-]*)?|leistungs[ \t-]*)datum\b`)
+    date: readDate(String.raw`^[ \t]*(?:rechnungs|quittungs|beleg)[ \t-]*datum\b`) || readDate(String.raw`^[ \t]*datum\b`) || receiptDate,
+    serviceDate: readDate(String.raw`^[ \t]*(?:liefer(?:ungs)?[ \t/-]*(?:leistungs[ \t-]*)?|leistungs[ \t-]*)datum\b`) || receiptDate,
+    payment: paid ? "paid" : /\büberweisung\b/i.test(clean) ? "open" : ""
   };
 }
 
 export function parseInvoice(text) {
-  const lines = text.split(/\r?\n/).map(line => line.trim());
-  const taxRates = [...new Set(lines.map(line =>
-    /^(0|7|19)\s+[\d.,]+\s+[\d.,]+\s+[\d.,]+(?:\s+(?:Total|Rabatt)\b.*)?\s*$/i.exec(line)?.[1]
-  ).filter(Boolean))];
-  const rows = [];
+  const lines = text.split(/\r?\n/).map(line => line.trim().replace(/(\d)\s*[,;:]\s*(\d{2})(?!\d)/g, "$1,$2"));
+  const taxLine = /^(?:([A-Z])\s+)?(0|7|19)\s*%?\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})(?:\s+.*)?$/i;
+  const sourceTaxes = [];
   for (const line of lines) {
-    const match = /^(\S.*?)\s+(\d+(?:[,.]\d+)?)\s*(?:x|×)?\s+([\d.,]+)\s*€?\s+([\d.,]+)\s*€?$/.exec(line);
-    if (!match) continue;
-    const [, description, quantity, price, total] = match;
+    const tax = taxLine.exec(line);
+    if (!tax) continue;
+    const [, code, rate, net, vat, gross] = tax;
+    const [netCents, vatCents, grossCents] = [net, vat, gross].map(value => Math.round(decimal(value) * 100));
+    if (netCents + vatCents === grossCents) sourceTaxes.push({code:code?.toUpperCase(), rate, net:netCents, vat:vatCents, gross:grossCents});
+  }
+  const taxRates = [...new Set(sourceTaxes.map(tax => tax.rate))];
+  const rows = [];
+  const toCents = value => /^\d+$/.test(value) ? Number(value) : Math.round(decimal(value) * 100);
+  for (const line of lines) {
+    if (taxLine.test(line)) continue;
+    const receipt = /^[._| ]*([\dIl|]+)\s*[x×]\s*(.+)$/u.exec(line);
+    const prices = receipt && /(?<![\d.,])([\d.]+,\d{2})\s*[€e¢]?\s+([\d.]+,\d{2})\s*[€e¢]?\s*([A-Z]{1,2})?\s*$/.exec(receipt[2]);
+    const table = /^(\S.*?)\s+(\d+(?:[,.]\d+)?)\s*(?:x|×)?\s+([\d.,]+)\s*€?\s+([\d.,]+)\s*€?$/.exec(line);
+    if (!receipt && !table) continue;
+    const [description, quantity, price, total, code] = receipt
+      ? [receipt[2].slice(0, prices?.index).replace(/[\s._|~=–—«*:+(-]+$/g, ""), receipt[1].replace(/[Il|]/g, "1"), prices?.[1] || "", prices?.[2] || "", prices?.[3]]
+      : table.slice(1);
     if (!/\p{L}/u.test(description) || /^(rabatt|total|summe|mwst|ust)\b/i.test(description)) continue;
-    const toCents = value => /^\d+$/.test(value) ? Number(value) : Math.round(decimal(value) * 100);
     const cents = toCents(price);
     const lineTotal = toCents(total);
     const originalQuantity = decimal(quantity);
@@ -53,14 +68,15 @@ export function parseInvoice(text) {
         ? (/^\d{3,}$/.test(quantity) ? "" : quantity)
         : String(verifiedQuantity).replace(".", ","),
       price: verifiedQuantity === undefined ? "" : (cents / 100).toFixed(2).replace(".", ","),
-      tax: taxRates.length === 1 ? taxRates[0] : ""
+      tax: sourceTaxes.find(tax => code && tax.code === code.at(-1))?.rate || (taxRates.length === 1 ? taxRates[0] : "")
     });
   }
-  const discount = lines.map(line => /\bRabatt\s+[-−]?\s*([\d.]+,\d{2})\s*[|\])]*\s*€?\s*$/i.exec(line)?.[1]).find(Boolean);
-  return {rows, discount};
+  const discount = lines.map(line => /\bRabatt\s*[:=]?\s*[-−]?\s*([\d.]+,\d{2})/i.exec(line)?.[1]).find(Boolean);
+  const printedTotal = lines.map(line => /^[~_: .-]*(?:total|gesamtbetrag|endsumme)\s*[:=]*\s*([\d.]+,\d{2})/i.exec(line)?.[1]).find(Boolean);
+  return {rows, discount, printedTotal, sourceTaxes};
 }
 
-export function invoiceAmounts(rows, discount) {
+export function invoiceAmounts(rows, discount, sourceTaxes = []) {
   const groups = new Map();
   let total = 0;
   for (const row of rows) {
@@ -83,9 +99,26 @@ export function invoiceAmounts(rows, discount) {
     const gross = subtotal - (allocation - allocated);
     allocated = allocation;
     const net = Math.round(gross * 100 / (100 + Number(tax)));
-    taxes.push([tax + " %", money(net), money(gross - net), money(gross)]);
+    const original = sourceTaxes.find(row => row.rate === tax && row.gross === gross);
+    taxes.push([tax + " %", money(original?.net ?? net), money(original?.vat ?? gross - net), money(gross)]);
   }
   return {total, rebate, taxes};
+}
+
+function scoreScan(text) {
+  const {rows, discount, printedTotal, sourceTaxes} = parseInvoice(text);
+  let balanced = false;
+  try {
+    const amounts = invoiceAmounts(rows, discount || "0", sourceTaxes);
+    const original = printedTotal ? Math.round(decimal(printedTotal) * 100)
+      : sourceTaxes.reduce((sum,tax) => sum + tax.gross, 0);
+    balanced = original > 0 && original === amounts.total - amounts.rebate;
+  } catch {
+    // An incomplete scan remains available for manual review.
+  }
+  const metadata = parseInvoiceMetadata(text);
+  return {balanced, score: (balanced ? 10000 : 0) + rows.filter(row => row.price).length * 10
+    + Number(Boolean(metadata.number)) + Number(Boolean(metadata.date)) + Number(Boolean(sourceTaxes.length))};
 }
 
 function invoicePdf(fields, rows, amounts) {
@@ -146,6 +179,47 @@ function invoicePdf(fields, rows, amounts) {
   return pdf.output("blob");
 }
 
+export function receiptPaperBounds(data, width, height) {
+  const columnIsPaper = x => {
+    let count = 0;
+    for (let sample = 1; sample <= 19; sample++) {
+      const index = (Math.floor(height * sample / 20) * width + x) * 4;
+      const r = data[index], g = data[index + 1], b = data[index + 2];
+      if (g > 122 && r - b < 43 && Math.abs(r - g) < 27) count++;
+    }
+    return count >= 12;
+  };
+  if (!columnIsPaper(Math.floor(width / 2))) return null;
+  let left = Math.floor(width / 2), right = left;
+  while (left > 0 && columnIsPaper(left - 1)) left--;
+  while (right < width - 1 && columnIsPaper(right + 1)) right++;
+  const span = right - left + 1;
+  if (span < width * .24 || span > width * .91 || height < span * 1.4) return null;
+  const padding = Math.ceil(span * .017);
+  return [Math.max(0, left - padding), Math.min(width, right + 1 + padding)];
+}
+
+function prepareReceiptPhoto(canvas, threshold = 171) {
+  if (!canvas?.getContext) return null;
+  const context = canvas.getContext("2d", {willReadFrequently:true});
+  const {width, height} = canvas;
+  const bounds = receiptPaperBounds(context.getImageData(0, 0, width, height).data, width, height);
+  if (!bounds) return null;
+  const [left, right] = bounds;
+  const output = document.createElement("canvas");
+  output.width = right - left;
+  output.height = height;
+  const target = output.getContext("2d", {willReadFrequently:true});
+  target.drawImage(canvas, left, 0, output.width, height, 0, 0, output.width, height);
+  const pixels = target.getImageData(0, 0, output.width, height);
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    const gray = .299 * pixels.data[i] + .587 * pixels.data[i + 1] + .114 * pixels.data[i + 2];
+    pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = gray < threshold ? 0 : 255;
+  }
+  target.putImageData(pixels, 0, 0);
+  return output;
+}
+
 export function setupInvoice({canUse, preparePhoto}) {
   const byId = id => document.getElementById(id);
   const form = byId("invoiceForm");
@@ -155,12 +229,17 @@ export function setupInvoice({canUse, preparePhoto}) {
   const metadataSummary = byId("invoiceMetadata");
   const metadataFields = {number:"Rechnungsnummer", date:"Rechnungsdatum", serviceDate:"Liefer- / Leistungsdatum"};
   let hasScanned = false;
+  let sourceTaxes = [];
   function showMetadata() {
     metadataSummary.hidden = !hasScanned;
     metadataSummary.textContent = hasScanned ? Object.entries(metadataFields).map(([name,label]) => {
       const value = form.elements[name].value;
       return label + " " + (name !== "number" && value ? value.split("-").reverse().join(".") : value || "fehlt");
     }).join(" · ") : "";
+    const taxes = byId("invoiceOriginalTax");
+    taxes.hidden = !sourceTaxes.length;
+    taxes.textContent = sourceTaxes.map(tax => tax.rate + " % · Netto " + money(tax.net)
+      + " · MwSt. " + money(tax.vat) + " · Brutto " + money(tax.gross)).join(" / ");
   }
   form.addEventListener("invalid", event => {
     if (metadataEdit.contains(event.target)) metadataEdit.open = true;
@@ -220,6 +299,9 @@ export function setupInvoice({canUse, preparePhoto}) {
     }
     const scan = ++session;
     hasScanned = false;
+    sourceTaxes = [];
+    form.elements.printedTotal.value = "";
+    form.elements.payment.value = "";
     for (const name of Object.keys(metadataFields)) form.elements[name].value = "";
     metadataEdit.open = false;
     showMetadata();
@@ -241,11 +323,24 @@ export function setupInvoice({canUse, preparePhoto}) {
           }
         }
       });
-      const result = await worker.recognize(await preparePhoto(image));
+      const prepared = await preparePhoto(image);
+      const receipt = prepareReceiptPhoto(prepared);
+      if (receipt) await worker.setParameters({tessedit_pageseg_mode:"6"});
+      let result = await worker.recognize(receipt || prepared);
+      if (receipt) {
+        const first = scoreScan(result.data.text);
+        if (!first.balanced) {
+          const second = await worker.recognize(prepareReceiptPhoto(prepared, 174));
+          if (scoreScan(second.data.text).score > first.score) result = second;
+        }
+      }
       if (scan !== session || !canUse()) return;
       byId("invoiceText").textContent = result.data.text;
       const parsed = parseInvoice(result.data.text);
       const metadata = parseInvoiceMetadata(result.data.text);
+      sourceTaxes = parsed.sourceTaxes;
+      form.elements.printedTotal.value = parsed.printedTotal || (sourceTaxes.length
+        ? (sourceTaxes.reduce((sum,tax) => sum + tax.gross, 0) / 100).toFixed(2).replace(".", ",") : "");
       for (const [name,value] of Object.entries(metadata)) form.elements[name].value = value;
       hasScanned = true;
       showMetadata();
@@ -285,7 +380,12 @@ export function setupInvoice({canUse, preparePhoto}) {
       }
       const rows = getRows();
       if (rows.some(row => !row.description)) throw new Error("Bitte jede Position beschreiben.");
-      const amounts = invoiceAmounts(rows, fields.get("discount"));
+      const amounts = invoiceAmounts(rows, fields.get("discount"), sourceTaxes);
+      const printed = fields.get("printedTotal").trim();
+      if (printed && Math.round(decimal(printed) * 100) !== amounts.total - amounts.rebate) {
+        metadataEdit.open = true;
+        throw new Error("Die Summe der Positionen stimmt nicht mit dem Bon überein. Bitte Positionen, Rabatt und Bon-Gesamtbetrag vergleichen.");
+      }
       const blob = invoicePdf(fields, rows, amounts);
       if (pdfUrl) URL.revokeObjectURL(pdfUrl);
       const number = fields.get("number").trim().replace(/[^a-zA-Z0-9._-]+/g, "-");
@@ -327,6 +427,7 @@ export function setupInvoice({canUse, preparePhoto}) {
   return () => {
     session++;
     form.reset();
+    sourceTaxes = [];
     hasScanned = false;
     metadataEdit.open = false;
     showMetadata();
