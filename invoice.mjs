@@ -333,6 +333,19 @@ function straightenReceipt(image, corners) {
   return new Promise(resolve => output.toBlob(resolve, "image/png"));
 }
 
+export function receiptCameraRegion(video, frame, width, height) {
+  if (!video.width || !video.height || !width || !height) return null;
+  // Match the centered object-fit: cover used by the portrait preview.
+  const scale = Math.max(video.width / width, video.height / height);
+  const x = video.left + (video.width - width * scale) / 2;
+  const y = video.top + (video.height - height * scale) / 2;
+  const left = Math.max(0, Math.floor((frame.left - x) / scale));
+  const top = Math.max(0, Math.floor((frame.top - y) / scale));
+  const right = Math.min(width, Math.ceil((frame.right - x) / scale));
+  const bottom = Math.min(height, Math.ceil((frame.bottom - y) / scale));
+  return right > left && bottom > top ? [left, top, right - left, bottom - top] : null;
+}
+
 export function setupInvoice({canUse, preparePhoto}) {
   const byId = id => document.getElementById(id);
   const form = byId("invoiceForm");
@@ -476,19 +489,15 @@ export function setupInvoice({canUse, preparePhoto}) {
     if (!canUse() || !cameraStream || cameraCapture.disabled) return;
     const video = cameraVideo.getBoundingClientRect();
     const frame = cameraFrame.getBoundingClientRect();
-    if (!video.width || !video.height) return;
     const {videoWidth, videoHeight} = cameraVideo;
-    const left = Math.max(0, Math.floor((frame.left - video.left) * videoWidth / video.width));
-    const top = Math.max(0, Math.floor((frame.top - video.top) * videoHeight / video.height));
-    const right = Math.min(videoWidth, Math.ceil((frame.right - video.left) * videoWidth / video.width));
-    const bottom = Math.min(videoHeight, Math.ceil((frame.bottom - video.top) * videoHeight / video.height));
-    if (right <= left || bottom <= top) return;
+    const region = receiptCameraRegion(video, frame, videoWidth, videoHeight);
+    if (!region) return;
     const current = cameraSession;
     cameraCapture.disabled = true;
     try {
       const [whole, cropped] = await Promise.all([
         captureRegion(cameraVideo, 0, 0, videoWidth, videoHeight),
-        captureRegion(cameraVideo, left, top, right - left, bottom - top)
+        captureRegion(cameraVideo, ...region)
       ]);
       if (current !== cameraSession || !canUse()) return;
       if (!whole || !cropped) throw new Error();
