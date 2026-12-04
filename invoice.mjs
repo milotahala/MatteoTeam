@@ -8,6 +8,27 @@ function decimal(value) {
   return /^\d{1,7}(?:\.\d{1,3})?$/.test(normalized) ? Number(normalized) : NaN;
 }
 
+export function parseInvoiceMetadata(text) {
+  const clean = text.replace(/[–—−]/g, "-");
+  const numberMatch = /\b(?:rechnung(?:s)?|quittung(?:s)?|beleg)\s*[-.]?\s*(?:nr\.?|nummer)[\s:#.]*(?:\r?\n[ \t]*)?([A-Z0-9@][A-Z0-9@./-]*(?:[ \t]*[-/][ \t]*[A-Z0-9]+)*)/i.exec(clean);
+  let number = numberMatch?.[1].replace(/\s/g, "").replace(/^@(?=\d)/, "0") || "";
+  if (!/\d/.test(number) || number.includes("@") || number.length > 60) number = "";
+
+  function readDate(label) {
+    const value = new RegExp(label + String.raw`[ \t:.,;]*(?:\r?\n[ \t]*)?(\d{1,2})[ \t]*[./-][ \t]*(\d{1,2})[ \t]*[./-][ \t]*(\d{4}|\d{2})(?!\d)`, "im").exec(clean);
+    if (!value) return "";
+    const [, day, month, year] = value;
+    const iso = (year.length === 2 ? "20" + year : year) + "-" + month.padStart(2, "0") + "-" + day.padStart(2, "0");
+    const date = new Date(iso + "T00:00:00Z");
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : "";
+  }
+  return {
+    number,
+    date: readDate(String.raw`^[ \t]*(?:rechnungs|quittungs|beleg)[ \t-]*datum\b`) || readDate(String.raw`^[ \t]*datum\b`),
+    serviceDate: readDate(String.raw`^[ \t]*(?:liefer(?:ungs)?[ \t/-]*(?:leistungs[ \t-]*)?|leistungs[ \t-]*)datum\b`)
+  };
+}
+
 export function parseInvoice(text) {
   const lines = text.split(/\r?\n/).map(line => line.trim());
   const taxRates = [...new Set(lines.map(line =>
@@ -130,6 +151,20 @@ export function setupInvoice({canUse, preparePhoto}) {
   const form = byId("invoiceForm");
   const rowsNode = byId("invoiceRows");
   const photo = byId("invoicePhoto");
+  const metadataEdit = byId("invoiceMetadataEdit");
+  const metadataSummary = byId("invoiceMetadata");
+  const metadataFields = {number:"Rechnungsnummer", date:"Rechnungsdatum", serviceDate:"Liefer- / Leistungsdatum"};
+  let hasScanned = false;
+  function showMetadata() {
+    metadataSummary.hidden = !hasScanned;
+    metadataSummary.textContent = hasScanned ? Object.entries(metadataFields).map(([name,label]) => {
+      const value = form.elements[name].value;
+      return label + " " + (name !== "number" && value ? value.split("-").reverse().join(".") : value || "fehlt");
+    }).join(" · ") : "";
+  }
+  form.addEventListener("invalid", event => {
+    if (metadataEdit.contains(event.target)) metadataEdit.open = true;
+  }, true);
   const status = byId("invoiceStatus");
   const actions = ["invoicePreview", "invoiceDownload", "invoiceShare"].map(byId);
   let file, pdfUrl, photoUrl, session = 0, loadingOcr;
@@ -184,6 +219,11 @@ export function setupInvoice({canUse, preparePhoto}) {
       return;
     }
     const scan = ++session;
+    hasScanned = false;
+    for (const name of Object.keys(metadataFields)) form.elements[name].value = "";
+    metadataEdit.open = false;
+    showMetadata();
+    refresh();
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     photoUrl = URL.createObjectURL(image);
     byId("invoiceImage").src = photoUrl;
@@ -205,6 +245,10 @@ export function setupInvoice({canUse, preparePhoto}) {
       if (scan !== session || !canUse()) return;
       byId("invoiceText").textContent = result.data.text;
       const parsed = parseInvoice(result.data.text);
+      const metadata = parseInvoiceMetadata(result.data.text);
+      for (const [name,value] of Object.entries(metadata)) form.elements[name].value = value;
+      hasScanned = true;
+      showMetadata();
       rowsNode.replaceChildren();
       parsed.rows.forEach(addRow);
       if (!parsed.rows.length) addRow();
@@ -228,6 +272,7 @@ export function setupInvoice({canUse, preparePhoto}) {
     refresh();
   };
   form.addEventListener("input", event => {
+    if (Object.hasOwn(metadataFields, event.target.name)) showMetadata();
     if (event.target !== byId("invoiceChecked") && event.target !== photo) refresh();
   });
   form.addEventListener("submit", event => {
@@ -282,6 +327,9 @@ export function setupInvoice({canUse, preparePhoto}) {
   return () => {
     session++;
     form.reset();
+    hasScanned = false;
+    metadataEdit.open = false;
+    showMetadata();
     photo.disabled = false;
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     photoUrl = null;
@@ -294,4 +342,3 @@ export function setupInvoice({canUse, preparePhoto}) {
     refresh();
   };
 }
-
