@@ -25,8 +25,9 @@ export function parseInvoiceMetadata(text) {
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : "";
   }
   const paid = /\b(?:karten\s*[-.]?\s*zahlung|bar\s*[-.]?\s*zahlung|bereits bezahlt)\b/i.test(clean);
-  const tillReceipt = paid || /^\s*(?:tisch|kellner|kasse)\s*[:#]/im.test(clean);
-  const receiptDate = tillReceipt ? readDate(String.raw`^[ \t]*(?=\d{1,2}[ \t]*[./-][ \t]*\d{1,2}[ \t]*[./-][ \t]*\d{2,4}[,.;]?[ \t]+\d{1,2}:\d{2})`) : "";
+  const tillReceipt = paid || /^\s*(?:tisch|kellner|kasse)\s*[:#]/im.test(clean)
+    || (number && /^\s*[\dIl|]+\s*[x×]\s+\S/im.test(clean));
+  const receiptDate = tillReceipt ? readDate(String.raw`^[ \t]*(?=\d{1,2}[ \t]*[./-][ \t]*\d{1,2}[ \t]*[./-][ \t]*\d{2,4}[,.;]?[ \t]+\d{1,2}\s*:\s*\d{2})`) : "";
   const time = /\b(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\b/.exec(clean)?.[0] || "";
   const labeledTax = /\b(?:steue[r]?\s*[-.]?\s*(?:nr\.?|nummer)|st\.?\s*[-.]?\s*nr\.?)\s*[:=]?\s*(\d{2,4}\s*[/|]\s*\d{3,5}\s*[/|]\s*\d{3,6})/i.exec(clean)?.[1];
   const header = clean.split(/^\s*(?:rechn?ung|quittung|beleg)\b/im)[0].split(/\r?\n/).slice(0,12).join("\n");
@@ -756,13 +757,31 @@ export function setupInvoice({canUse, preparePhoto}) {
         if (mode === "page") await worker.setParameters({tessedit_pageseg_mode:"3"});
         scans.push(await readInvoiceScan(worker, mode === "page" ? prepared : prepareReceiptPhoto(prepared, mode)));
       }
-      const footerImage = receipt || prepared;
+      const needsRetry = candidate => !candidate.balanced || !candidate.metadata.number
+        || !candidate.metadata.date || !candidate.metadata.serviceDate || !candidate.metadata.payment;
+      let headerImage = receipt || prepared;
+      let footerImage = headerImage;
+      if (needsRetry(chooseInvoiceScan(scans)) && originalPhoto && originalPhoto !== image
+        && scan === session && canUse()) {
+        status.textContent = "Ganzes Foto wird erneut gelesen …";
+        try {
+          const whole = await preparePhoto(originalPhoto);
+          if (scan !== session || !canUse()) return;
+          const wholePaper = prepareReceiptPhoto(whole, 0);
+          const wholeImage = wholePaper || whole;
+          await worker.setParameters({tessedit_pageseg_mode:wholePaper ? "6" : "3"});
+          scans.push(await readInvoiceScan(worker, wholeImage));
+          headerImage = footerImage = wholeImage;
+        } catch {
+          // Keep the frame scan when the backup image cannot be processed.
+        }
+      }
       const headerFields = chooseInvoiceScan(scans).metadata;
-      if ((!headerFields.number || !headerFields.date || !headerFields.serviceDate) && footerImage?.width && footerImage?.height
+      if ((!headerFields.number || !headerFields.date || !headerFields.serviceDate) && headerImage?.width && headerImage?.height
         && scan === session && canUse()) {
         await worker.setParameters({tessedit_pageseg_mode:"11"});
-        const header = await readInvoiceScan(worker, footerImage, {rectangle:{
-          left:0, top:0, width:footerImage.width, height:Math.ceil(footerImage.height * .58)
+        const header = await readInvoiceScan(worker, headerImage, {rectangle:{
+          left:0, top:0, width:headerImage.width, height:Math.ceil(headerImage.height * .58)
         }});
         scans.push({...header, score:-1, parsed:{...header.parsed, rows:[]}});
       }
