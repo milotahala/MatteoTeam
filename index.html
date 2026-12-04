@@ -281,7 +281,7 @@
     .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
     .tableWrap{overflow:auto;border:1px solid var(--line);border-radius:18px}
     table{width:100%;border-collapse:collapse;min-width:930px}
-    #invoiceActions[hidden],#invoiceCorrection[hidden],#invoiceReference[hidden],#invoiceOpenCrop[hidden]{display:none}
+    #invoiceActions[hidden],#invoiceCorrection[hidden],#invoiceReference[hidden],#invoiceOpenCrop[hidden],#invoiceMissingTax[hidden]{display:none}
     #invoiceCropDialog{width:min(96vw,580px);max-height:92dvh;background:#12243a;color:#fff;border:1px solid #49617e;border-radius:16px;padding:14px}
     #invoiceCropDialog::backdrop{background:#050b15d9}
     #invoiceCameraFrame{position:absolute;inset:4% 19%;border:2px solid #62eac8;box-shadow:0 0 0 120vmax #0008;pointer-events:none}
@@ -885,6 +885,15 @@
                 <label>PLZ und Ort<input class="input" name="city" maxlength="120" required></label>
               </div>
               <p id="invoiceStatus" role="status" aria-live="polite"></p>
+              <div id="invoiceMissingTax" hidden>
+                <p>Haben alle Positionen ohne MwSt. denselben Steuersatz? Übernimm ihn vom Originalbon.</p>
+                <div class="row" style="flex-wrap:wrap">
+                  <label>MwSt. für fehlende Positionen
+                    <select id="invoiceBulkTax" class="select"><option value="">Bitte auswählen</option><option value="0">0 %</option><option value="7">7 %</option><option value="19">19 %</option></select>
+                  </label>
+                  <button id="invoiceApplyTax" class="ghost" type="button" disabled>MwSt. übernehmen</button>
+                </div>
+              </div>
               <div id="invoiceActions" class="row" style="flex-wrap:wrap" hidden>
                 <button id="invoicePreview" class="btn" type="button" disabled>PDF öffnen</button>
                 <button id="invoiceDownload" class="ghost" type="button" disabled>PDF herunterladen</button>
@@ -1858,7 +1867,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script type="module">
-    import {setupInvoice} from "./invoice.mjs?v=16";
+    import {setupInvoice} from "./invoice.mjs?v=17";
     import {DEPARTMENTS, normalizeName, shiftIntervals, shiftTotals, expandStart, combineSectorDays, personDays, parsePhotoWords, preparePhoto} from './weekly-plan.mjs';
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
     import {

@@ -427,6 +427,18 @@ export function setupInvoice({canUse, preparePhoto}) {
   let scannedTillReceipt = false;
   let sourceTaxes = [];
   const status = byId("invoiceStatus");
+  const missingTaxPanel = byId("invoiceMissingTax");
+  const bulkTax = byId("invoiceBulkTax");
+  const applyTax = byId("invoiceApplyTax");
+  const missingTaxFields = () => [...rowsNode.querySelectorAll('select[name="tax"]')].filter(input => !input.value);
+  bulkTax.addEventListener("change", () => { applyTax.disabled = !bulkTax.value; });
+  applyTax.onclick = () => {
+    if (!canUse() || photo.disabled || !["0","7","19"].includes(bulkTax.value)) return;
+    missingTaxFields().forEach(input => { input.value = bulkTax.value; });
+    bulkTax.value = "";
+    applyTax.disabled = true;
+    refresh();
+  };
   const actions = ["invoicePreview", "invoiceDownload", "invoiceShare"].map(byId);
   let file, pdfUrl, photoUrl, cropUrl, originalPhoto, session = 0, loadingOcr, buildTimer;
   const getRows = () => [...rowsNode.children].map(node => Object.fromEntries(
@@ -437,8 +449,10 @@ export function setupInvoice({canUse, preparePhoto}) {
     file = pdfUrl = null;
     actions.forEach(button => button.disabled = true);
     actionRow.hidden = true;
+    missingTaxPanel.hidden = true;
     clearTimeout(buildTimer);
     if (photo.disabled || cropUrl || !photoUrl) return;
+    missingTaxPanel.hidden = !missingTaxFields().length || !getRows().some(row => row.description);
 
     const invalid = [...form.elements].find(input =>
       input.willValidate && !input.validity.valid && !recipientFields.includes(input.name));
@@ -763,7 +777,7 @@ export function setupInvoice({canUse, preparePhoto}) {
     refresh();
   };
   form.addEventListener("input", event => {
-    if (event.target !== photo) refresh();
+    if (event.target !== photo && event.target !== bulkTax) refresh();
   });
   function buildPdf() {
     clearTimeout(buildTimer);
@@ -837,6 +851,7 @@ export function setupInvoice({canUse, preparePhoto}) {
     openCrop.disabled = false;
     clearCrop();
     form.reset();
+    applyTax.disabled = true;
     sourceTaxes = [];
     scannedTillReceipt = false;
     metadataEdit.open = false;
