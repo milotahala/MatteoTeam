@@ -69,9 +69,10 @@ export function parseInvoice(text) {
     const table = /^(\S.*?)\s+(\d+(?:[,.]\d+)?)\s*(?:x|×)?\s+([\d.,]+)\s*€?\s+([\d.,]+)\s*€?$/.exec(line);
     if (!receipt && !table) continue;
     const firstAmount = receipt?.[2].search(/\s+[\dIl|\]]+\s*(?:[,.;:‚]\s*\d{1,2}(?!\d)|[€¢])/);
-    const stop = prices?.index ?? (firstAmount >= 0 ? firstAmount : undefined);
+    const single = receipt && !prices && /(?<![\d.,])([\d.]+,\d{2})\s*[€e¢]?\s*([A-Z]{1,2})?\s*$/.exec(receipt[2]);
+    const stop = prices?.index ?? (firstAmount >= 0 ? firstAmount : single?.index);
     const [description, quantity, price, total, code] = receipt
-      ? [receipt[2].slice(0, stop).replace(/[\s._|~=–—«*:+„“”()[\]-]+$/g, ""), receipt[1].replace(/[Il|T]/gi, "1"), prices?.[1] || "", prices?.[2] || "", prices?.[3]]
+      ? [receipt[2].slice(0, stop).replace(/[\s._|~=–—«*:+„“”()[\]-]+$/g, ""), receipt[1].replace(/[Il|T]/gi, "1"), prices?.[1] || "", prices?.[2] || "", prices?.[3] || single?.[2]]
       : table.slice(1);
     if (!/\p{L}{2}/u.test(description) || /^(rabatt|total|summe|mwst|ust)\b/i.test(description)) continue;
     const cents = toCents(price);
@@ -84,12 +85,16 @@ export function parseInvoice(text) {
       if (Number.isInteger(printedQuantity) && printedQuantity >= 1 && printedQuantity <= 99) quantities.push(printedQuantity);
     }
     const verifiedQuantity = quantities.find(value => Math.round(value * cents) === lineTotal);
+    const loneAmount = toCents(single?.[1] || "");
+    const priceCandidates = [cents, lineTotal / originalQuantity, loneAmount, loneAmount / originalQuantity]
+      .filter(value => Number.isInteger(value) && value >= 0);
     rows.push({
       description,
       quantity: verifiedQuantity === undefined
         ? (/^\d{3,}$/.test(quantity) ? "" : quantity)
         : String(verifiedQuantity).replace(".", ","),
       price: verifiedQuantity === undefined ? "" : (cents / 100).toFixed(2).replace(".", ","),
+      priceCandidates,
       tax: sourceTaxes.find(tax => code && tax.code === code.at(-1))?.rate || (taxRates.length === 1 ? taxRates[0] : "")
     });
   }
@@ -150,6 +155,42 @@ async function readInvoiceScan(worker, image, options) {
   return evaluateInvoiceScan(result.data.text);
 }
 
+function completeSinglePrice(scan, scans) {
+  const {rows,discount,printedTotal,sourceTaxes} = scan.parsed;
+  const missing = rows.filter(row => !row.price);
+  if (missing.length !== 1) return scan;
+  const [row] = missing;
+  const quantity = decimal(row.quantity);
+  if (!(quantity > 0)) return scan;
+
+  const footerTotals = scans.map(candidate => candidate.parsed.sourceTaxes)
+    .filter(taxes => taxes.length)
+    .map(taxes => taxes.reduce((sum,tax) => sum + tax.gross,0));
+  const totals = new Set(footerTotals);
+  if (printedTotal) totals.add(Math.round(decimal(printedTotal) * 100));
+  if (totals.size !== 1) return scan;
+  const [printedGross] = totals;
+  const verifiedGross = rows.filter(entry => entry !== row)
+    .reduce((sum,entry) => sum + Math.round(decimal(entry.quantity) * decimal(entry.price) * 100),0);
+  const targetGross = printedGross + Math.round(decimal(discount || "0") * 100) - verifiedGross;
+  if (!(targetGross > 0)) return scan;
+
+  const comparisonName = name => name.toLocaleLowerCase("de").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+  const sameItemPrices = scans.flatMap(candidate => candidate.parsed.rows)
+    .filter(entry => entry.price && comparisonName(entry.description) === comparisonName(row.description))
+    .map(entry => Math.round(decimal(entry.price) * 100));
+  const candidates = [...new Set([...row.priceCandidates,...sameItemPrices])]
+    .filter(cents => Math.round(quantity * cents) === targetGross);
+  if (candidates.length !== 1) return scan;
+
+  const price = (candidates[0] / 100).toFixed(2).replace(".",",");
+  const repaired = rows.map(entry => entry === row ? {...entry,price} : entry);
+  const balanced = repaired.every(entry => entry.tax);
+  return {...scan, balanced, score:scan.score + 10 + (balanced ? 10000 : 0), parsed:{
+    ...scan.parsed, rows:repaired, sourceTaxes
+  }};
+}
+
 function completeSingleTax(scan, taxReads) {
   const {rows, discount, printedTotal, sourceTaxes} = scan.parsed;
   if (!rows.length || !rows.some(row => !row.tax) || sourceTaxes.length > 1) return scan;
@@ -169,7 +210,7 @@ function completeSingleTax(scan, taxReads) {
 
 export function chooseInvoiceScan(scans) {
   const taxReads = scans.map(scan => scan.parsed.sourceTaxes);
-  const completed = scans.map(scan => completeSingleTax(scan,taxReads));
+  const completed = scans.map(scan => completeSingleTax(completeSinglePrice(scan,scans),taxReads));
   const best = completed.reduce((previous, scan) => scan.score > previous.score ? scan : previous);
   const metadata = {...best.metadata};
   for (const scan of scans) {
@@ -405,7 +446,9 @@ export function setupInvoice({canUse, preparePhoto}) {
       correction.hidden = false;
       const label = invalid.labels?.[0]?.firstChild?.textContent?.trim() || "Bon";
       const index = [...rowsNode.children].indexOf(invalid.closest(".invoiceLine"));
-      status.textContent = "Bitte prüfen: " + label + (index < 0 ? "." : " bei Position " + (index + 1) + ".");
+      const description = index < 0 ? "" : rowsNode.children[index].querySelector('[name="description"]').value.trim();
+      status.textContent = "Bitte prüfen: " + label + (index < 0 ? "." :
+        " bei Position " + (index + 1) + (description ? " (" + description + ")" : "") + ".");
       (index < 0 && !rowEdit.contains(invalid) ? metadataEdit : rowEdit).open = true;
       return;
     }
