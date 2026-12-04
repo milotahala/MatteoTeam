@@ -13,7 +13,8 @@ function decimal(value) {
 export function parseInvoiceMetadata(text) {
   const clean = text.replace(/[–—−]/g, "-");
   const numberMatch = /\b(?:rechnung(?:s)?|rechung(?:s)?|rechn\.?|quittung(?:s)?|beleg)\s*[-.]?\s*(?:nr\.?|nummer|#)[\s:#.]*(?:\r?\n[ \t]*)?([A-Z0-9@][A-Z0-9@./-]*(?:[ \t]*[-/][ \t]*[A-Z0-9]+)*)/i.exec(clean);
-  let number = numberMatch?.[1].replace(/\s/g, "").replace(/^@(?=\d)/, "0") || "";
+  const tillNumber = /^\s*(?:rechun[ge]?|rechnun[ge]?)\s*[-.]?\s*(?:[NM]r\.?)\s*[:.]?\s*(\d{4,12})(?![\d/.,-])\s*$/im.exec(clean)?.[1];
+  let number = (numberMatch?.[1] || tillNumber || "").replace(/\s/g, "").replace(/^@(?=\d)/, "0");
   if (!/\d/.test(number) || number.includes("@") || number.length > 60) number = "";
 
   function readDate(label) {
@@ -308,22 +309,92 @@ function invoicePdf(fields, rows, amounts) {
 }
 
 export function receiptPaperBounds(data, width, height) {
+  const centerLevels = Array.from({length:19}, (_,i) =>
+    data[(Math.floor(height * (i + 1) / 20) * width + Math.floor(width / 2)) * 4 + 1]);
+  centerLevels.sort((a,b) => a-b);
+  const centerLight = centerLevels[14];
+  const minimumGreen = Math.min(122,Math.max(45,centerLight * .79));
+  const colorLimit = Math.min(43,Math.max(20,centerLight * .22));
   const columnIsPaper = x => {
     let count = 0;
     for (let sample = 1; sample <= 19; sample++) {
       const index = (Math.floor(height * sample / 20) * width + x) * 4;
       const r = data[index], g = data[index + 1], b = data[index + 2];
-      if (g > 122 && r - b < 43 && Math.abs(r - g) < 27) count++;
+      if (g > minimumGreen && r - b < colorLimit && Math.abs(r - g) < 27) count++;
     }
     return count >= 12;
   };
-  if (!columnIsPaper(Math.floor(width / 2))) return null;
-  let left = Math.floor(width / 2), right = left;
-  while (left > 0 && columnIsPaper(left - 1)) left--;
-  while (right < width - 1 && columnIsPaper(right + 1)) right++;
+  const center = Math.floor(width / 2);
+  if (!columnIsPaper(center)) return null;
+  const step = Math.max(1,Math.round(width / 270));
+  function findEdge(direction) {
+    let edge = center, misses = 0;
+    for (let x = center + direction * step; x >= 0 && x < width; x += direction * step) {
+      if (columnIsPaper(x)) {
+        edge = x;
+        misses = 0;
+      } else if (++misses === 3) break;
+    }
+    return edge;
+  }
+  const left = findEdge(-1), right = findEdge(1);
   const span = right - left + 1;
   if (span < width * .24 || span > width * .91 || height < span * 1.4) return null;
   return [left, right + 1];
+}
+
+export function normalizeReceiptLighting(data, width, height) {
+  const size = Math.max(32, Math.round(Math.min(width, height) / 8));
+  const columns = Math.ceil(width / size), rows = Math.ceil(height / size);
+  const background = new Uint8Array(columns * rows);
+  const gray = new Uint8Array(width * height);
+  for (let i = 0, j = 0; i < gray.length; i++, j += 4) {
+    gray[i] = Math.round(.299 * data[j] + .587 * data[j + 1] + .114 * data[j + 2]);
+  }
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < columns; col++) {
+      const histogram = new Uint16Array(256);
+      let count = 0;
+      for (let y = row * size; y < Math.min(height,(row + 1) * size); y += 3) {
+        for (let x = col * size; x < Math.min(width,(col + 1) * size); x += 3) {
+          histogram[gray[y * width + x]]++;
+          count++;
+        }
+      }
+      let level = 255, remaining = Math.ceil(count * .18);
+      while (level > 0 && (remaining -= histogram[level]) > 0) level--;
+      background[row * columns + col] = level;
+    }
+  }
+  for (let y = 0; y < height; y++) {
+    const gy = Math.max(0, Math.min(rows - 1, y / size - .5));
+    const top = Math.floor(gy), bottom = Math.min(rows - 1, top + 1);
+    const fy = gy - top;
+    for (let x = 0; x < width; x++) {
+      const gx = Math.max(0, Math.min(columns - 1, x / size - .5));
+      const left = Math.floor(gx), right = Math.min(columns - 1, left + 1);
+      const fx = gx - left;
+      const upper = background[top * columns + left] * (1-fx) + background[top * columns + right] * fx;
+      const lower = background[bottom * columns + left] * (1-fx) + background[bottom * columns + right] * fx;
+      const i = y * width + x;
+      const paper = upper * (1-fy) + lower * fy;
+      const value = 255 - Math.max(0, paper - gray[i] - 4) * 2.6;
+      data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = value;
+    }
+  }
+}
+
+function enhanceReceiptPhoto(canvas) {
+  if (!canvas?.getContext) return canvas;
+  const output = document.createElement("canvas");
+  output.width = canvas.width;
+  output.height = canvas.height;
+  const context = output.getContext("2d", {willReadFrequently:true});
+  context.drawImage(canvas,0,0);
+  const pixels = context.getImageData(0,0,output.width,output.height);
+  normalizeReceiptLighting(pixels.data,output.width,output.height);
+  context.putImageData(pixels,0,0);
+  return output;
 }
 
 function prepareReceiptPhoto(canvas, threshold = 174) {
@@ -750,22 +821,22 @@ export function setupInvoice({canUse, preparePhoto}) {
       status.textContent = "Bon wird gelesen …";
       const prepared = await preparePhoto(image);
       if (!active()) return;
-      const receipt = prepareReceiptPhoto(prepared);
-      // A manually cropped image already excludes most of the background.
+      const paper = prepareReceiptPhoto(prepared,0);
+      const enhanced = enhanceReceiptPhoto(paper || prepared);
       await worker.setParameters({tessedit_pageseg_mode:"6"});
-      scans.push(await readInvoiceScan(worker, receipt || prepared));
-      const alternatives = receipt ? [0] : ["page"];
+      scans.push(await readInvoiceScan(worker, enhanced));
+      const alternatives = paper ? ["paper"] : ["page"];
       for (const mode of alternatives) {
         const best = chooseInvoiceScan(scans);
         if (best.balanced && best.metadata.number && best.metadata.date && best.metadata.serviceDate && best.metadata.payment) break;
         if (!active()) return;
         status.textContent = "Scan wird überprüft …";
         if (mode === "page") await worker.setParameters({tessedit_pageseg_mode:"3"});
-        scans.push(await readInvoiceScan(worker, mode === "page" ? prepared : prepareReceiptPhoto(prepared, mode)));
+        scans.push(await readInvoiceScan(worker, mode === "page" ? prepared : paper));
       }
       const needsRetry = candidate => !candidate.balanced || !candidate.metadata.number
         || !candidate.metadata.date || !candidate.metadata.serviceDate || !candidate.metadata.payment;
-      let headerImage = receipt || prepared;
+      let headerImage = enhanced;
       let footerImage = headerImage;
       if (needsRetry(chooseInvoiceScan(scans)) && originalPhoto && originalPhoto !== image
         && active()) {
@@ -774,7 +845,7 @@ export function setupInvoice({canUse, preparePhoto}) {
           const whole = await preparePhoto(originalPhoto);
           if (!active()) return;
           const wholePaper = prepareReceiptPhoto(whole, 0);
-          const wholeImage = wholePaper || whole;
+          const wholeImage = enhanceReceiptPhoto(wholePaper || whole);
           await worker.setParameters({tessedit_pageseg_mode:wholePaper ? "6" : "3"});
           scans.push(await readInvoiceScan(worker, wholeImage));
           headerImage = footerImage = wholeImage;
