@@ -287,6 +287,8 @@ export function setupInvoice({canUse, preparePhoto}) {
   const form = byId("invoiceForm");
   const rowsNode = byId("invoiceRows");
   const photo = byId("invoicePhoto");
+  const startScan = byId("invoiceStartScan");
+  startScan.onclick = () => { if (canUse() && !photo.disabled) photo.click(); };
   const metadataEdit = byId("invoiceMetadataEdit");
   const rowEdit = byId("invoiceRowEdit");
   const correction = byId("invoiceCorrection");
@@ -394,6 +396,7 @@ export function setupInvoice({canUse, preparePhoto}) {
   function clearCrop() {
     if (cropUrl) URL.revokeObjectURL(cropUrl);
     cropUrl = null;
+    cropImage.onload = cropImage.onerror = null;
     cropImage.removeAttribute("src");
     if (cropDialog.open) cropDialog.close();
   }
@@ -404,7 +407,7 @@ export function setupInvoice({canUse, preparePhoto}) {
     }
   });
   byId("invoiceCropCancel").onclick = () => cropDialog.close();
-  photo.addEventListener("change", async () => {
+  photo.addEventListener("change", () => {
     const image = photo.files[0];
     photo.value = "";
     if (!canUse() || !image) return;
@@ -414,15 +417,15 @@ export function setupInvoice({canUse, preparePhoto}) {
     const selectedUrl = cropUrl = URL.createObjectURL(image);
     cropApply.disabled = true;
     cropStatus.textContent = "";
-    cropImage.src = selectedUrl;
+    cropImage.onload = () => {
+      if (cropUrl === selectedUrl && cropImage.naturalWidth) cropApply.disabled = false;
+    };
+    cropImage.onerror = () => {
+      if (cropUrl === selectedUrl) cropStatus.textContent = "Das Foto konnte nicht geöffnet werden.";
+    };
     drawCrop();
     cropDialog.showModal();
-    try {
-      await cropImage.decode();
-      if (cropUrl === selectedUrl) cropApply.disabled = false;
-    } catch {
-      if (cropUrl === selectedUrl) cropStatus.textContent = "Das Foto konnte nicht geöffnet werden.";
-    }
+    cropImage.src = selectedUrl;
   });
   cropApply.onclick = async () => {
     if (!cropUrl || !canUse() || cropApply.disabled) return;
@@ -454,7 +457,7 @@ export function setupInvoice({canUse, preparePhoto}) {
 
   async function scanInvoice(image) {
     const scan = ++session;
-    photo.disabled = true;
+    photo.disabled = startScan.disabled = true;
     rowsNode.replaceChildren();
     addRow();
     scannedTillReceipt = false;
@@ -514,7 +517,7 @@ export function setupInvoice({canUse, preparePhoto}) {
       if (scan === session) correction.hidden = false;
     } finally {
       if (scan === session) {
-        photo.disabled = false;
+        photo.disabled = startScan.disabled = false;
         photo.value = "";
         refresh();
       }
@@ -602,7 +605,7 @@ export function setupInvoice({canUse, preparePhoto}) {
     rowEdit.open = false;
     correction.open = false;
     correction.hidden = true;
-    photo.disabled = false;
+    photo.disabled = startScan.disabled = false;
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     photoUrl = null;
     byId("invoiceImage").removeAttribute("src");

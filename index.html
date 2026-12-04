@@ -861,9 +861,8 @@
             <h2 class="sectionTitle">Rechnung scannen</h2>
             <form id="invoiceForm">
               <div class="row">
-                <label>Rechnung fotografieren oder Foto auswählen
-                  <input id="invoicePhoto" class="input" type="file" accept="image/*">
-                </label>
+                <button id="invoiceStartScan" class="btn" type="button">Bon scannen</button>
+                <input id="invoicePhoto" type="file" accept="image/*" hidden aria-label="Bon fotografieren oder Foto auswählen">
               </div>
               <h3>Rechnungsempfänger</h3>
               <div class="row" style="flex-wrap:wrap">
@@ -921,7 +920,7 @@
               </div>
               <p id="invoiceCropStatus" role="status"></p>
               <div class="row" style="flex-wrap:wrap">
-                <button id="invoiceCropApply" class="btn" type="button">Bon scannen</button>
+                <button id="invoiceCropApply" class="btn" type="button">Ausschnitt scannen</button>
                 <button id="invoiceCropCancel" class="ghost" type="button">Abbrechen</button>
               </div>
             </dialog>
@@ -1831,7 +1830,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script type="module">
-    import {setupInvoice} from "./invoice.mjs?v=7";
+    import {setupInvoice} from "./invoice.mjs?v=8";
     import {DEPARTMENTS, normalizeName, shiftIntervals, shiftTotals, expandStart, combineSectorDays, personDays, parsePhotoWords, preparePhoto} from './weekly-plan.mjs';
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
     import {
