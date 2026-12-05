@@ -642,7 +642,7 @@ export function setupInvoice({canUse, preparePhoto}) {
   let scannedTillReceipt = false;
   let sourceTaxes = [];
   const status = byId("invoiceStatus");
-  const versionLabel=document.createElement("small");versionLabel.textContent="Scanner v37 – OCR + QR";status.before(versionLabel);
+  const versionLabel=document.createElement("small");versionLabel.textContent="Scanner v38 – OCR + QR";status.before(versionLabel);
   const missingMetadata = byId("invoiceMissingMetadata");
   const metadataHomes = [...form.querySelectorAll("[data-invoice-metadata-home]")]
     .map(home => ({home, label:home.firstElementChild, input:form.elements[home.dataset.invoiceMetadataHome]}));
@@ -774,21 +774,31 @@ export function setupInvoice({canUse, preparePhoto}) {
   const cameraFrame = byId("invoiceCameraFrame");
   const cameraStatus = byId("invoiceCameraStatus");
   const cameraCapture = byId("invoiceCameraCapture");
-  let cameraStream, cameraSession = 0;
+  let cameraStream, cameraTimer, cameraSession = 0;
 
-  function stopCamera() {
+  function stopCamera(close = true) {
     cameraSession++;
+    clearTimeout(cameraTimer);
     cameraStream?.getTracks().forEach(track => track.stop());
     cameraStream = null;
     cameraVideo.srcObject = null;
-    cameraVideo.onloadeddata = null;
+    cameraVideo.onloadeddata = cameraVideo.onplaying = null;
     cameraCapture.disabled = true;
-    if (cameraDialog.open) cameraDialog.close();
+    if (close && cameraDialog.open) cameraDialog.close();
   }
   cameraDialog.addEventListener("close", () => {
     if (!cameraDialog.open) stopCamera();
   });
-  byId("invoiceCameraCancel").onclick = stopCamera;
+  byId("invoiceCameraCancel").onclick = () => stopCamera();
+  byId("invoiceCameraPickPhoto").onclick = () => {
+    stopCamera();
+    if (canUse() && !photo.disabled) photo.click();
+  };
+  function cameraUnavailable(current, message) {
+    if (current !== cameraSession) return;
+    stopCamera(false);
+    cameraStatus.textContent = message;
+  }
   startScan.onclick = async () => {
     if (!canUse() || photo.disabled || cameraDialog.open) return;
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -800,6 +810,8 @@ export function setupInvoice({canUse, preparePhoto}) {
     cameraCapture.disabled = true;
     cameraStatus.textContent = "Kamera wird geöffnet …";
     cameraDialog.showModal();
+    cameraTimer = setTimeout(() => cameraUnavailable(current,
+      "Keine Kameravorschau. Prüfe, ob die Kamera im Browser pausiert ist, oder wähle ein Foto aus."), 8000);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio:false, video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:2560}}
@@ -809,19 +821,22 @@ export function setupInvoice({canUse, preparePhoto}) {
         return;
       }
       cameraStream = stream;
-      cameraVideo.onloadeddata = () => {
-        if (current === cameraSession && cameraVideo.videoWidth) {
+      const showPreview = () => {
+        if (current === cameraSession && cameraVideo.videoWidth && cameraVideo.readyState >= 2
+          && !stream.getVideoTracks().some(track => track.muted)) {
+          clearTimeout(cameraTimer);
           cameraCapture.disabled = false;
           cameraStatus.textContent = "";
         }
       };
+      cameraVideo.onloadeddata = cameraVideo.onplaying = showPreview;
+      for (const track of stream.getVideoTracks()) track.addEventListener("unmute", showPreview, {once:true});
       cameraVideo.srcObject = stream;
       await cameraVideo.play();
+      showPreview();
     } catch {
-      if (current === cameraSession) {
-        stopCamera();
-        status.textContent = "Kamera konnte nicht geöffnet werden. Bitte Kamerazugriff erlauben oder „Foto auswählen“ verwenden.";
-      }
+      cameraUnavailable(current,
+        "Kamera konnte nicht geöffnet werden. Bitte Kamerazugriff erlauben oder „Foto auswählen“ verwenden.");
     }
   };
 

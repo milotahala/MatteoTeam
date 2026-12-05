@@ -940,6 +940,7 @@
               <p id="invoiceCameraStatus" role="status"></p>
               <div class="row" style="flex-wrap:wrap">
                 <button id="invoiceCameraCapture" class="btn" type="button" disabled>Aufnehmen und scannen</button>
+                <button id="invoiceCameraPickPhoto" class="ghost" type="button">Foto auswählen</button>
                 <button id="invoiceCameraCancel" class="ghost" type="button">Schließen</button>
               </div>
             </dialog>
@@ -1868,7 +1869,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script type="module">
-    import {setupInvoice} from "./invoice.mjs?v=37";
+    import {setupInvoice} from "./invoice.mjs?v=38";
     import {DEPARTMENTS, normalizeName, shiftIntervals, shiftTotals, expandStart, combineSectorDays, personDays, parsePhotoWords, preparePhoto} from './weekly-plan.mjs';
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
     import {
