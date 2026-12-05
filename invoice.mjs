@@ -23,6 +23,8 @@ export function parseInvoiceMetadata(text) {
     const compact = tillHeader[i].replace(/[ \t]/g,"");
     const match = /(?:re[cg][hknm]{1,3}u[nm]g|rech[nm]?[uv][nm]g|rechnung|rechung|rechn|beleg)(?:s)?[.\-]*(?:n[rn]|mr|nummer)[.:#=\-]*([0-9OIlSB]{4,12})(?![0-9A-Za-z/])/i.exec(compact);
     if(match) numberCandidates.add(match[1].replace(/O/gi,"0").replace(/[Il]/g,"1").replace(/S/gi,"5").replace(/B/g,"8"));
+    const relaxed = /(?:re[cg][a-z]{2,7}|rechn)[.:_-]*(?:n[rn]|mr|nr|n\.)[.:#=\-]*([0-9]{4,12})(?![0-9A-Za-z/])/i.exec(compact);
+    if(relaxed) numberCandidates.add(relaxed[1]);
   }
   if(!number && numberCandidates.size===1) number=[...numberCandidates][0];
 
@@ -64,6 +66,11 @@ export function parseInvoiceMetadata(text) {
   };
 }
 
+function normalizeReceiptName(name) {
+  const key=name.toLocaleLowerCase("de").replace(/[^\p{L}\p{N}]/gu,"");
+  const corrections={extrakopen:"Extra Kapern",extrakapen:"Extra Kapern",extrakapern:"Extra Kapern",pizzasalam1:"Pizza Salami",pizzasalami:"Pizza Salami"};
+  return corrections[key] || name;
+}
 function normalizeReceiptMoney(line) {
   return line
     .replace(/(^|[^\d.,])([Il|\]])(?=\s*[,.;:‚]\s*\d{2}(?!\d))/g, (_, prefix) => prefix + "1")
@@ -114,7 +121,7 @@ export function parseInvoice(text) {
     const priceCandidates = [cents, lineTotal / originalQuantity, loneAmount, loneAmount / originalQuantity]
       .filter(value => Number.isInteger(value) && value >= 0);
     rows.push({
-      description,
+      description:normalizeReceiptName(description),
       quantity: verifiedQuantity === undefined
         ? (/^\d{3,}$/.test(quantity) ? "" : quantity)
         : String(verifiedQuantity).replace(".", ","),
@@ -201,7 +208,7 @@ function completeSinglePrice(scan, scans) {
   const targetGross = printedGross + Math.round(decimal(discount || "0") * 100) - verifiedGross;
   if (!(targetGross > 0)) return scan;
 
-  const comparisonName = name => name.toLocaleLowerCase("de").replace(/[^\p{L}\p{N}]+/gu,"").replace(/^(extrak)(?:o|a)pe?n$/,"extrakapern");
+  const comparisonName = name => normalizeReceiptName(name).toLocaleLowerCase("de").replace(/[^\p{L}\p{N}]+/gu,"");
   const sameItemPrices = scans.flatMap(candidate => candidate.parsed.rows)
     .filter(entry => entry.price && comparisonName(entry.description) === comparisonName(row.description))
     .map(entry => Math.round(decimal(entry.price) * 100));
@@ -276,7 +283,7 @@ function invoicePdf(fields, rows, amounts, draft = false) {
   pdf.text([
     "Pizzeria Ristorante Matteo GmbH", "Hunsrückenstraße 21 · 40213 Düsseldorf",
     "E-Mail: rechnung@ez-buero.de", "Tel.: 0211 86930015",
-    ...(fields.get("taxNumber") ? ["Steuernummer: " + fields.get("taxNumber")] : [])
+    "Steuernummer: 106/5779/4456"
   ], 135, 34);
   let y = 58;
   for (const name of ["recipient", "street", "city"]) {
@@ -600,6 +607,7 @@ export function setupInvoice({canUse, preparePhoto}) {
   let scannedTillReceipt = false;
   let sourceTaxes = [];
   const status = byId("invoiceStatus");
+  const versionLabel=document.createElement("small");versionLabel.textContent="Scanner v32";status.before(versionLabel);
   const missingMetadata = byId("invoiceMissingMetadata");
   const metadataHomes = [...form.querySelectorAll("[data-invoice-metadata-home]")]
     .map(home => ({home, label:home.firstElementChild, input:form.elements[home.dataset.invoiceMetadataHome]}));
