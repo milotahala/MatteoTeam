@@ -16,6 +16,15 @@ export function parseInvoiceMetadata(text) {
   const tillNumber = /^\s*(?:rechun[ge]?|rechnun[ge]?)\s*[-.]?\s*(?:[NM]r\.?)\s*[:.]?\s*(\d{4,12})(?![\d/.,-])\s*$/im.exec(clean)?.[1];
   let number = (numberMatch?.[1] || tillNumber || "").replace(/\s/g, "").replace(/^@(?=\d)/, "0");
   if (!/\d/.test(number) || number.includes("@") || number.length > 60) number = "";
+  // OCR often inserts spaces inside the printed "Rechung Nr." label and digits.
+  const tillHeader = clean.split(/\r?\n/).slice(0,30);
+  const numberCandidates = new Set();
+  for(let i=0;i<tillHeader.length;i++){
+    const compact = tillHeader[i].replace(/[ \t]/g,"");
+    const match = /(?:re[cg][hknm]{1,3}u[nm]g|rech[nm]?[uv][nm]g|rechnung|rechung|rechn|beleg)(?:s)?[.\-]*(?:n[rn]|mr|nummer)[.:#=\-]*([0-9OIlSB]{4,12})(?![0-9A-Za-z/])/i.exec(compact);
+    if(match) numberCandidates.add(match[1].replace(/O/gi,"0").replace(/[Il]/g,"1").replace(/S/gi,"5").replace(/B/g,"8"));
+  }
+  if(!number && numberCandidates.size===1) number=[...numberCandidates][0];
 
   function readDate(label) {
     const value = new RegExp(label + String.raw`[ \t:.,;]*(?:\r?\n[ \t]*)?(\d{1,2})[ \t]*[./-][ \t]*(\d{1,2})[ \t]*[./-][ \t]*(\d{4}|\d{2})(?!\d)`, "im").exec(clean);
@@ -192,7 +201,7 @@ function completeSinglePrice(scan, scans) {
   const targetGross = printedGross + Math.round(decimal(discount || "0") * 100) - verifiedGross;
   if (!(targetGross > 0)) return scan;
 
-  const comparisonName = name => name.toLocaleLowerCase("de").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+  const comparisonName = name => name.toLocaleLowerCase("de").replace(/[^\p{L}\p{N}]+/gu,"").replace(/^(extrak)(?:o|a)pe?n$/,"extrakapern");
   const sameItemPrices = scans.flatMap(candidate => candidate.parsed.rows)
     .filter(entry => entry.price && comparisonName(entry.description) === comparisonName(row.description))
     .map(entry => Math.round(decimal(entry.price) * 100));
@@ -248,6 +257,8 @@ export function chooseInvoiceScan(scans) {
       metadata.serviceDate ||= candidates[0];
     }
   }
+  const uniqueNumbers = [...new Set(scans.map(scan=>scan.metadata.number).filter(Boolean))];
+  if(uniqueNumbers.length>1 && !uniqueNumbers.every(n=>metadata.number.startsWith(n))) metadata.number="";
   return {...best, metadata};
 }
 
@@ -968,7 +979,7 @@ export function setupInvoice({canUse, preparePhoto}) {
       await worker.setParameters({tessedit_pageseg_mode:"6"});
       scans.push(await readInvoiceScan(worker, enhanced));
       const headerFields = chooseInvoiceScan(scans).metadata;
-      if(!headerFields.date && active()){
+      if((!headerFields.date || !headerFields.number) && active()){
         // Scan the date band separately, enlarged, without table or QR noise.
         const src = paper || prepared;
         const band = document.createElement("canvas");
@@ -979,6 +990,20 @@ export function setupInvoice({canUse, preparePhoto}) {
         await worker.setParameters({tessedit_pageseg_mode:"11"});
         const result = await readInvoiceScan(worker,enhanceReceiptPhoto(band));
         scans.push({...result,score:-1,parsed:{...result.parsed,rows:[]}});
+      }
+      if (!chooseInvoiceScan(scans).metadata.number && active()){
+        // Scan overlapping narrow header bands at high resolution, both grayscale and enhanced.
+        const src = paper || prepared;
+        for(const [topRatio,bottomRatio] of [[.10,.32],[.18,.40],[.04,.46]]){
+          if(!active() || chooseInvoiceScan(scans).metadata.number) break;
+          const top=Math.floor(src.height*topRatio), h=Math.ceil(src.height*(bottomRatio-topRatio));
+          const band=document.createElement("canvas");
+          band.width=Math.min(2600,src.width*3);band.height=Math.round(h*band.width/src.width);
+          band.getContext("2d").drawImage(src,0,top,src.width,h,0,0,band.width,band.height);
+          await worker.setParameters({tessedit_pageseg_mode:"6"});
+          const result=await readInvoiceScan(worker,band);
+          scans.push({...result,score:-1,parsed:{...result.parsed,rows:[]}});
+        }
       }
       if ((!headerFields.number || !headerFields.date || !headerFields.serviceDate) && enhanced?.width && enhanced?.height
         && active()) {
@@ -1054,6 +1079,8 @@ export function setupInvoice({canUse, preparePhoto}) {
       form.elements.printedTotal.value = parsed.printedTotal || (sourceTaxes.length
         ? (sourceTaxes.reduce((sum,tax) => sum + tax.gross, 0) / 100).toFixed(2).replace(".", ",") : "");
       for (const [name,value] of Object.entries(metadata)) form.elements[name].value = value;
+      // Seller tax number is fixed company master data, not a variable OCR value.
+      form.elements.taxNumber.value = "106/5779/4456";
       scannedTillReceipt = metadata.payment === "paid" && Boolean(metadata.time);
       rowsNode.replaceChildren();
       parsed.rows.forEach(addRow);
