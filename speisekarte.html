@@ -72,30 +72,237 @@
     const lockedMode=requestedMode==="restaurant"||requestedMode==="togo"?requestedMode:"";
     const tableName=String(params.get("tisch")||"").trim().slice(0,30);
     const orderingEnabled=Boolean(tableName)&&lockedMode!=="togo";
-    const state={mode:lockedMode||"restaurant",category:"Alle",restaurant:[],togo:[],dailyMenu:null,restaurantCategories:[],togoCategories:[],cart:[],db:null,auth:null,submitting:false};
+    const state={mode:lockedMode||"restaurant",category:"Alle",restaurant:[],togo:[],dailyMenu:null,restaurantCategories:[],togoCategories:[],cart:[],db:null,auth:null,submitting:false,menuCurrent:false};
     const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
     const norm=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
     const euro=value=>new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(Number(value||0));
 
-    function readArray(source,start,end){
-      const from=source.indexOf(start); if(from<0) throw new Error(`Fehlt: ${start}`);
-      const valueStart=source.indexOf("[",from); const to=source.indexOf(end,valueStart);
-      if(valueStart<0||to<0) throw new Error(`Menüdaten unvollständig: ${start}`);
-      return Function(`"use strict";return (${source.slice(valueStart,to).trim().replace(/;$/,"")})`)();
+    const fallbackMenus = {
+      restaurantCategories: ["Vorspeisen","Salate","Pasta","Al Forno","Pizza","Extras","Dessert","Softdrinks","Heiße Getränke","Bier","Longdrinks","Digestif","Offene Weine","Weißwein","Rotwein","Prosecco"],
+      restaurant: [
+      {id:"vorspeisen-bruschetta",category:"Vorspeisen",name:"Bruschetta",description:"Geröstete Brotscheiben, belegt mit Tomate, Knoblauch und Zwiebeln",price:8.5,allergens:"I",vegetarian:true},
+      {id:"vorspeisen-tomaten-mozzarella",category:"Vorspeisen",name:"Tomaten Mozzarella",description:"Frischer Blattsalat mit Tomaten und Mozzarella",price:8.5,allergens:"D",vegetarian:true},
+      {id:"vorspeisen-zuppa-gulasch",category:"Vorspeisen",name:"Zuppa di Gulasch",description:"Hausgemachte Suppe mit Rindfleisch",price:10,allergens:"A, E, I, 2, 12"},
+      {id:"vorspeisen-antipasti",category:"Vorspeisen",name:"Antipasti Misto",description:"Gemischte Vorspeisen nach Art des Hauses",price:10.5,vegetarian:true},
+      {id:"vorspeisen-gamberoni",category:"Vorspeisen",name:"Gamberoni",description:"Riesengarnelen in Olivenöl gebraten, mit Dip und Gemüsegarnitur",price:11,allergens:"C"},
+      {id:"vorspeisen-carpaccio",category:"Vorspeisen",name:"Carpaccio di Manzo Affumicato",description:"Fein geschnittenes Rauchfleisch vom Rind mit Rucola-Salatgarnitur",price:15},
+      {id:"vorspeisen-carpaccio-mozzarella",category:"Vorspeisen",name:"Carpaccio di Manzo Affumicato & Mozzarella",description:"Rauchfleisch vom Rind, Mozzarella und Rucola-Salatgarnitur",price:16.5,allergens:"D"},
+
+      {id:"salate-mista",category:"Salate",name:"Mista",description:"Blattsalat der Saison mit Tomaten, Karotten und Salatgurke",price:11.5,vegetarian:true},
+      {id:"salate-matteo",category:"Salate",name:"Matteo",description:"Blattsalat, Schafskäse, Paprika, Tomaten, Karotten, Salatgurke, schwarze Oliven und rote Zwiebeln",price:13.5,allergens:"D, 13",vegetarian:true},
+      {id:"salate-pollo",category:"Salate",name:"Pollo",description:"Blattsalat mit Hähnchenbruststücken, Tomaten, Karotten, Salatgurke und roten Zwiebeln",price:15},
+      {id:"salate-capricciosa",category:"Salate",name:"Capricciosa",description:"Blattsalat mit gekochtem Ei, Tomate, Karotten, Thunfisch, Artischocken, roten Zwiebeln, Gouda und schwarzen Oliven",price:15.5,allergens:"A, B, D, 1, 2, 3, 13"},
+      {id:"salate-salmone",category:"Salate",name:"Salmone",description:"In Olivenöl gebratenes Lachsfilet auf Blattsalat mit Tomaten, Karotten, roten Zwiebeln und Salatgurke",price:16,allergens:"B"},
+      {id:"salate-manzo",category:"Salate",name:"Manzo Affumicato",description:"Fein geschnittenes Rauchfleisch auf Blattsalat mit Tomaten, Karotten, roten Zwiebeln und Salatgurke",price:17},
+      {id:"salate-gamberoni",category:"Salate",name:"Gamberoni",description:"In Olivenöl gebratene Riesengarnelen auf Blattsalat mit Tomaten, Karotten, roten Zwiebeln und Salatgurke",price:18,allergens:"C"},
+
+      {id:"pasta-pomodoro",category:"Pasta",name:"Sugo di Pomodori",description:"Hausgemachte Tomatensauce · Pasta nach Wahl",price:10.5,allergens:"A, E, I, 2",vegetarian:true},
+      {id:"pasta-aglio-olio",category:"Pasta",name:"Aglio e Olio",description:"Knoblauch, Peperoni, Chili und schwarze Oliven",price:11.5,allergens:"A, E, I, 12",vegetarian:true},
+      {id:"pasta-arrabbiata",category:"Pasta",name:"All’ Arrabbiata",description:"Tomatensauce, Zwiebeln, Knoblauch und Chili",price:11.5,allergens:"A, E, I, 2, 12",vegetarian:true},
+      {id:"pasta-gorgonzola",category:"Pasta",name:"Gorgonzola",description:"Gorgonzola-Sahnesauce",price:14,allergens:"A, D, E, I, 2",vegetarian:true},
+      {id:"pasta-bolognese",category:"Pasta",name:"Ragù alla Bolognese",description:"Rinderhackfleisch in Tomatensauce",price:14.5,allergens:"A, E, I, 2, 12"},
+      {id:"pasta-carbonara",category:"Pasta",name:"Carbonara",description:"Truthahnschinken, Knoblauch und Sahne",price:14.5,allergens:"A, D, E, I, 1, 2, 3, 12"},
+      {id:"pasta-matteo",category:"Pasta",name:"Matteo",description:"Tomaten, Schafskäse und schwarze Oliven",price:14.5,allergens:"A, E, I, 1, 2, 3, 12, 13",vegetarian:true},
+      {id:"pasta-pollo-curry",category:"Pasta",name:"Pollo Curry / Pollo Funghi",description:"Hähnchenstücke mit Curry- oder Champignon-Sahnesauce",price:15.5,allergens:"A, D, E, M, I, 2"},
+      {id:"pasta-quattro-formaggi",category:"Pasta",name:"Quattro Formaggi",description:"Vier Käsesorten in Sahnesauce",price:15.5,allergens:"A, D, E, I, 2, 12",vegetarian:true},
+      {id:"pasta-salmone",category:"Pasta",name:"Salmone",description:"Gebratener Lachs mit Brokkoli oder Spinat in Tomaten-Sahnesauce",price:16.5,allergens:"A, B, D, E, I, 2, 12"},
+      {id:"pasta-ragu-gulasch",category:"Pasta",name:"Ragù di Gulasch",description:"Hausgemachtes Gulasch",price:19,allergens:"A, E, I, 2, 12"},
+      {id:"pasta-manzo",category:"Pasta",name:"Manzo Affumicati",description:"Fein geschnittenes Rauchfleisch, Tomatensauce oder Aglio e Olio",price:19,allergens:"A, E, I, 2, 12"},
+      {id:"pasta-gamberoni",category:"Pasta",name:"Gamberoni",description:"Gebratene Riesengarnelen, Tomatensauce oder Aglio e Olio",price:19,allergens:"A, B, E, I, 2, 12"},
+
+      {id:"forno-cannelloni",category:"Al Forno",name:"Cannelloni",description:"Spinat, Schafskäse, Tomatensauce und Gouda",price:13.5,allergens:"A, D, E, I, 2, 12",vegetarian:true},
+      {id:"forno-lasagne",category:"Al Forno",name:"Lasagne",description:"Rinder-Bolognese, Mozzarella, Tomatensauce und Gouda",price:14.5,allergens:"A, D, E, I, 2, 12"},
+      {id:"forno-salmone",category:"Al Forno",name:"Trance di Salmone",description:"Lachsfilet vom Grill mit Kartoffel und Beilagensalat",price:16.5,allergens:"B, 2, 12"},
+
+      {id:"pizza-margherita",category:"Pizza",name:"Margherita",description:"Tomatensauce und Gouda",price:11.5,allergens:"D, I, 2",vegetarian:true},
+      {id:"pizza-spinaci",category:"Pizza",name:"Spinaci",description:"Mit Spinat",price:13.5,allergens:"D, I, 2",vegetarian:true},
+      {id:"pizza-cipolla",category:"Pizza",name:"Cipolla",description:"Mit Zwiebeln",price:13.5,allergens:"D, I, 2",vegetarian:true},
+      {id:"pizza-mais",category:"Pizza",name:"Mais",description:"Mit Mais",price:13.5,allergens:"D, I, 2",vegetarian:true},
+      {id:"pizza-broccoli",category:"Pizza",name:"Broccoli",description:"Mit Brokkoli",price:13.5,allergens:"D, I, 2",vegetarian:true},
+      {id:"pizza-funghi",category:"Pizza",name:"Funghi",description:"Mit Champignons",price:13.5,allergens:"D, I, 2",vegetarian:true},
+      {id:"pizza-mozzarella",category:"Pizza",name:"Mozzarella",description:"Tomatensauce und Mozzarella",price:13.5,allergens:"D, I, 2",vegetarian:true},
+      {id:"pizza-prosciutto",category:"Pizza",name:"Prosciutto di Tacchino",description:"Mit Truthahnschinken",price:14,allergens:"D, I, 1, 2",vegetarian:false},
+      {id:"pizza-salami",category:"Pizza",name:"Salami",description:"Mit Rindersalami",price:14.5,allergens:"D, E, I, 1, 2, 3"},
+      {id:"pizza-pirata",category:"Pizza",name:"Pirata",description:"Mit Rinderbolognese",price:14.5,allergens:"A, D, E, I, 1, 2, 12"},
+      {id:"pizza-tonno",category:"Pizza",name:"Tonno",description:"Mit Thunfisch",price:14.5,allergens:"B, D, I, 2"},
+      {id:"pizza-margherita-rucola",category:"Pizza",name:"Margherita Rucola",description:"Mit Gouda und Rucola",price:14.5,allergens:"D, I, 2",vegetarian:true},
+      {id:"pizza-hawaii",category:"Pizza",name:"Hawaii",description:"Mit Truthahnschinken und Ananas",price:14.5,allergens:"D, I, 1, 2, 3"},
+      {id:"pizza-vesuvio",category:"Pizza",name:"Vesuvio",description:"Mit Paprika und Zwiebeln",price:14.5,allergens:"D, I, 2, 4",vegetarian:true},
+      {id:"pizza-diavolo",category:"Pizza",name:"Diavolo",description:"Mit Rindersalami und Peperoni",price:14.5,allergens:"D, E, I, 1, 2, 3"},
+      {id:"pizza-matteo",category:"Pizza",name:"Matteo",description:"Mit Schafskäse und schwarzen Oliven",price:14.5,allergens:"D, I, 1, 2, 3, 13",vegetarian:true},
+      {id:"pizza-marcello",category:"Pizza",name:"Marcello",description:"Mit Paprika und Rindersalami",price:14.5,allergens:"D, E, I, 1, 2, 3, 4"},
+      {id:"pizza-napoli",category:"Pizza",name:"Napoli",description:"Mit Sardellenfilets, Kapern und schwarzen Oliven",price:15,allergens:"B, D, G, I, 1, 2, 3, 13"},
+      {id:"pizza-mozzarella-rucola",category:"Pizza",name:"Mozzarella Rucola",description:"Mit Mozzarella und Rucola",price:15.5,allergens:"D, I, 2",vegetarian:true},
+      {id:"pizza-tricolori",category:"Pizza",name:"Tricolori",description:"Mit Spinat, Paprika und Zwiebeln",price:15.5,allergens:"D, E, I, 2, 4",vegetarian:true},
+      {id:"pizza-pesto-verde",category:"Pizza",name:"Pesto Verde",description:"Mit Blattspinat und frischen Tomaten in Pesto-Sahnesauce",price:15.5,allergens:"D, E, I, K, 1, 12",vegetarian:true},
+      {id:"pizza-vegetariana",category:"Pizza",name:"Vegetariana",description:"Mit Spinat, Mais, Zwiebeln und Paprika",price:15.5,allergens:"D, E, I, 2, 4",vegetarian:true},
+      {id:"pizza-quattro-formaggi",category:"Pizza",name:"Quattro Formaggi",description:"Mit verschiedenen Käsesorten",price:17,allergens:"D, I, 1, 2",vegetarian:true},
+      {id:"pizza-mista",category:"Pizza",name:"Mista",description:"Mit Thunfisch, Truthahnschinken, Champignons und Spinat",price:17,allergens:"B, D, I, 1, 2, 3"},
+      {id:"pizza-rita",category:"Pizza",name:"Rita",description:"Mit Paprika, Schafskäse und Rindersalami",price:17.5,allergens:"D, E, I, 1, 2, 3, 4"},
+      {id:"pizza-frutti-mare",category:"Pizza",name:"Frutti di Mare",description:"Mit Meeresfrüchten",price:17.5,allergens:"B, C, D, I, 2"},
+      {id:"pizza-gambaretti",category:"Pizza",name:"Gambaretti",description:"Mit Black Tiger Garnelen",price:17.5,allergens:"B, C, D, I, 2"},
+
+      {id:"extra-pasta-standard",category:"Extras",name:"Pasta & Salat Extras",description:"Ananas, Artischocken, Brokkoli, Champignons, Gouda, Kapern, Mais, Paprika, Peperoni, Rindersalami, Sardellen, schwarze Oliven, Rucola, Schafskäse, Spinat, Tomaten, Truthahnschinken oder Zwiebeln",price:3},
+      {id:"extra-pasta-premium",category:"Extras",name:"Pasta & Salat Premium-Extras",description:"Black Tiger Garnelen, Gorgonzola, Grana Padano, Hähnchenbrust, Lachs, Mozzarella, Meeresfrüchte, Pesto Genovese, Rauchfleisch, Riesengarnelen, Rinderbolognese oder Thunfisch",price:5},
+      {id:"extra-pizza-standard",category:"Extras",name:"Pizza Extras",description:"Ananas, Artischocken, Brokkoli, Champignons, Gouda, Paprika, schwarze Oliven, Peperoni, Kapern, Tomaten, Zwiebeln, Mais, Rucola, Salat, Rindersalami, Sardellen, Schafskäse, Spinat oder Truthahnschinken",price:3},
+      {id:"extra-pizza-premium",category:"Extras",name:"Pizza Premium-Extras",description:"Black Tiger Garnelen, Gorgonzola, Grana Padano, Hähnchenbrust, Mozzarella, Rinderbolognese, Thunfisch, Meeresfrüchte, Rauchfleisch, Riesengarnelen oder Pesto Genovese",price:5},
+
+      {id:"dessert-trileche",category:"Dessert",name:"Trileche",description:"Milchkuchen mit Karamellsauce",price:8,allergens:"A, D, I, 2"},
+      {id:"dessert-tiramisu",category:"Dessert",name:"Tiramisu",description:"Alkoholfreier Kaffeekuchen mit Schlagsahne",price:8,allergens:"I, M, D"},
+      {id:"dessert-souffle",category:"Dessert",name:"Soufflé al Cioccolato",description:"Warmes Schokoladensoufflé mit Schlagsahne",price:8,allergens:"A, D, I"},
+
+      {id:"soft-pepsi",category:"Softdrinks",name:"Pepsi / Pepsi Max",size:"0,3 L",price:3.5,allergens:"2, 6, 8, 11"},
+      {id:"soft-7up",category:"Softdrinks",name:"7 Up / Schwip Schwap Orange / Spezi",size:"0,3 L",price:3.5,allergens:"2, 3, 6"},
+      {id:"soft-apfelsaft",category:"Softdrinks",name:"Apfelsaft",size:"0,3 L",price:3.5},
+      {id:"soft-bitter-lemon",category:"Softdrinks",name:"Schweppes Bitter Lemon",size:"0,2 L",price:3.5,allergens:"3, 5, 10"},
+      {id:"soft-apfelschorle",category:"Softdrinks",name:"Apfelsaftschorle",size:"0,3 L",price:3.5},
+      {id:"wasser-klein",category:"Softdrinks",name:"Matteo Tafelwasser",description:"Mit oder ohne Sprudel",size:"0,3 L",price:3},
+      {id:"wasser-gross",category:"Softdrinks",name:"Matteo Tafelwasser",description:"Mit oder ohne Sprudel",size:"0,75 L",price:7},
+
+      {id:"heiss-crema",category:"Heiße Getränke",name:"Caffè Crema",price:3.5,allergens:"11"},
+      {id:"heiss-cappuccino",category:"Heiße Getränke",name:"Cappuccino",price:4,allergens:"D, 11"},
+      {id:"heiss-macchiato",category:"Heiße Getränke",name:"Espresso Macchiato",price:3,allergens:"D, 11"},
+      {id:"heiss-espresso",category:"Heiße Getränke",name:"Espresso",price:3,allergens:"11"},
+      {id:"heiss-doppelter",category:"Heiße Getränke",name:"Doppelter Espresso",price:4.5,allergens:"11"},
+      {id:"heiss-latte",category:"Heiße Getränke",name:"Caffè Latte Macchiato",price:4.5,allergens:"D, 11"},
+      {id:"heiss-tee",category:"Heiße Getränke",name:"Tee",description:"Schwarz, Grün, Früchte, Pfefferminze, Kamille, Rooibos oder Kräutertee",price:3.5},
+      {id:"heiss-zitrone",category:"Heiße Getränke",name:"Heiße Zitrone",price:3.5},
+      {id:"heiss-milch-honig",category:"Heiße Getränke",name:"Heiße Milch mit Honig",price:5,allergens:"D"},
+
+      {id:"bier-brinkhoffs",category:"Bier",name:"Brinkhoff’s No. 1 vom Fass",size:"0,4 L",price:6,allergens:"16"},
+      {id:"bier-schloesser",category:"Bier",name:"Schlösser Alt vom Fass",size:"0,4 L",price:6,allergens:"2, 16"},
+      {id:"bier-weizen",category:"Bier",name:"Schöfferhofer Weizenbier Naturtrüb",size:"0,5 L",price:6,allergens:"I, 16"},
+      {id:"bier-clausthaler",category:"Bier",name:"Clausthaler Alkoholfrei",size:"0,33 L",price:4,allergens:"16"},
+      {id:"bier-weizen-alkoholfrei",category:"Bier",name:"Schöfferhofer Weizen 0,0 % Alkoholfrei",size:"0,5 L",price:6,allergens:"I, 16"},
+      {id:"bier-vitamalz",category:"Bier",name:"Vitamalz Alkoholfrei",size:"0,33 L",price:4.5,allergens:"16"},
+      {id:"bier-mix",category:"Bier",name:"Radler / Krefelder / Altster",size:"0,4 L",price:6,allergens:"2, 16"},
+
+      {id:"longdrink-aperol",category:"Longdrinks",name:"Aperol Spritz",description:"Prosecco, Aperol und Sodawasser",size:"0,2 L",price:12.5,allergens:"10, 2"},
+      {id:"digestif-jaegermeister",category:"Digestif",name:"Jägermeister",size:"0,2 cl",price:4.5},
+      {id:"digestif-ramazotti",category:"Digestif",name:"Ramazotti",size:"0,2 cl",price:4.5},
+      {id:"digestif-killepitsch",category:"Digestif",name:"Killepitsch",size:"0,2 cl",price:4.5,allergens:"D, 9"},
+      {id:"digestif-averna",category:"Digestif",name:"Averna",size:"0,2 cl",price:4.5},
+      {id:"digestif-grappa",category:"Digestif",name:"Grappa",size:"0,2 cl",price:4.5},
+      {id:"digestif-grappa-nardini",category:"Digestif",name:"Grappa Nardini",size:"0,2 cl",price:8.5},
+      {id:"digestif-sambuca",category:"Digestif",name:"Sambuca",size:"0,2 cl",price:4.5},
+      {id:"digestif-amaretto",category:"Digestif",name:"Amaretto",size:"0,2 cl",price:4.5},
+      {id:"digestif-limoncello",category:"Digestif",name:"Limoncello",size:"0,2 cl",price:4.5},
+      {id:"digestif-vodka",category:"Digestif",name:"Vodka",size:"0,2 cl",price:4.5},
+
+      {id:"wein-pinot-offen",category:"Offene Weine",name:"Pinot Grigio",description:"Weißwein, trocken und fruchtig",size:"0,2 L",price:6,allergens:"G"},
+      {id:"wein-chiaretto",category:"Offene Weine",name:"Chiaretto, Riva d’Oro",description:"Rosé, trocken",size:"0,2 L",price:7,allergens:"G"},
+      {id:"wein-merlot-offen",category:"Offene Weine",name:"Merlot",description:"Rot, trocken",size:"0,2 L",price:6,allergens:"G"},
+      {id:"wein-lambrusco",category:"Offene Weine",name:"Reggiano Lambrusco",description:"Vino Frizzante Rosso Dolce DOC, lieblich",size:"0,2 L",price:7,allergens:"G"},
+      {id:"wein-schorle",category:"Offene Weine",name:"Weißweinschorle",description:"Pinot Grigio mit Sodawasser",size:"0,2 L",price:6,allergens:"G"},
+      {id:"weisswein-regali",category:"Weißwein",name:"Regali Bianco IGT",description:"Tasca Malmerita · Sicilia, Italien",size:"0,75 L",price:30,allergens:"G"},
+      {id:"weisswein-sauvignon",category:"Weißwein",name:"Sauvignon DOC Friuli",description:"Permanì · Friuli, Italien",size:"0,75 L",price:30,allergens:"G"},
+      {id:"weisswein-lugana",category:"Weißwein",name:"Lugana DOC",description:"Otella · Veneto, Italien",size:"0,75 L",price:31,allergens:"G"},
+      {id:"rotwein-nero",category:"Rotwein",name:"Nero Tavola IGT „Roceno“",description:"Cantina Sibilano · Italien",size:"0,75 L",price:24,allergens:"G"},
+      {id:"rotwein-merlot",category:"Rotwein",name:"Merlot DOC „Il Scuri“",description:"Borgo Molino · Veneto, Italien",size:"0,75 L",price:29.5,allergens:"G"},
+      {id:"rotwein-primitivo",category:"Rotwein",name:"Primitivo di Mandaría",description:"Casaletti · Puglia, Italien",size:"0,75 L",price:38,allergens:"G"},
+      {id:"prosecco-piccolo",category:"Prosecco",name:"Prosecco Piccolo DOC",description:"Trocken",size:"0,2 L",price:7.5,allergens:"G"},
+      {id:"prosecco-frizzante",category:"Prosecco",name:"Prosecco Frizzante DOC",description:"Trocken",size:"0,75 L",price:28.5,allergens:"G"}
+    ],
+      togoCategories: ["Mini-Pizza","Pasta","Al Forno","Salate","Dressings","Pizza Extras","Pasta & Salat Extras"],
+      togo: [
+      {id:"togo-pizza-margherita",category:"Mini-Pizza",name:"Margherita",description:"Mit Käse und Tomatensauce",price:8,allergens:"D, I, 2",vegetarian:true},
+      {id:"togo-pizza-cipolla",category:"Mini-Pizza",name:"Cipolla",description:"Mit Zwiebeln",price:9.5,allergens:"D, I, 2",vegetarian:true},
+      {id:"togo-pizza-spinaci",category:"Mini-Pizza",name:"Spinaci",description:"Mit Spinat",price:9.5,allergens:"D, E, I, 2",vegetarian:true},
+      {id:"togo-pizza-mais",category:"Mini-Pizza",name:"Mais",description:"Mit Mais",price:9.5,allergens:"D, I, 2",vegetarian:true},
+      {id:"togo-pizza-broccoli",category:"Mini-Pizza",name:"Broccoli",description:"Mit Broccoli",price:9.5,allergens:"D, I, 2",vegetarian:true},
+      {id:"togo-pizza-funghi",category:"Mini-Pizza",name:"Funghi",description:"Mit Champignons",price:9.5,allergens:"D, I, 2",vegetarian:true},
+      {id:"togo-pizza-salami",category:"Mini-Pizza",name:"Salami",description:"Mit Rindersalami",price:10.5,allergens:"D, E, I, L, 1, 2, 3"},
+      {id:"togo-pizza-napoli",category:"Mini-Pizza",name:"Napoli",description:"Mit Sardellenfilet",price:10.5,allergens:"D, B, I, 2"},
+      {id:"togo-pizza-artischocke",category:"Mini-Pizza",name:"Artischocke",description:"Mit Artischocken",price:10.5,allergens:"D, I, 2, 4",vegetarian:true},
+      {id:"togo-pizza-margherita-rucola",category:"Mini-Pizza",name:"Margherita Rucola",description:"Mit Käse, Tomatensauce und Rucola",price:10.5,allergens:"D, I, 1, 2, 4",vegetarian:true},
+      {id:"togo-pizza-truthahn",category:"Mini-Pizza",name:"Truthahnschinken",description:"Mit Truthahnschinken",price:10.5,allergens:"D, I, L, 1, 2, 3"},
+      {id:"togo-pizza-vesuvio",category:"Mini-Pizza",name:"Vesuvio",description:"Mit Paprika und Zwiebeln",price:11,allergens:"D, I, 2, 4",vegetarian:true},
+      {id:"togo-pizza-tricolori",category:"Mini-Pizza",name:"Tricolori",description:"Mit Spinat, Paprika und Zwiebeln",price:11.5,allergens:"D, I, 1, 2, 4",vegetarian:true},
+      {id:"togo-pizza-tonno",category:"Mini-Pizza",name:"Tonno",description:"Mit Thunfisch",price:11.5,allergens:"B, D, I, 2"},
+      {id:"togo-pizza-mozzarella",category:"Mini-Pizza",name:"Mozzarella",description:"Mit Mozzarella und frischen Tomaten",price:13,allergens:"D, I, L, 2",vegetarian:true},
+      {id:"togo-pizza-pirata",category:"Mini-Pizza",name:"Pirata",description:"Mit Rinderbolognese",price:11.5,allergens:"D, I, 1, 2, 12"},
+      {id:"togo-pizza-matteo",category:"Mini-Pizza",name:"Matteo",description:"Mit Schafskäse und schwarzen Oliven",price:12,allergens:"D, I, 1, 2, 3, 13",vegetarian:true},
+      {id:"togo-pizza-hawaii",category:"Mini-Pizza",name:"Hawaii",description:"Mit Truthahnschinken und Ananas",price:12,allergens:"D, I, L, 1, 2, 3"},
+      {id:"togo-pizza-marcello",category:"Mini-Pizza",name:"Marcello",description:"Mit Paprika und Rindersalami",price:12,allergens:"D, I, L, 2, 12"},
+      {id:"togo-pizza-diavolo",category:"Mini-Pizza",name:"Diavolo",description:"Mit Peperoni und Rindersalami",price:12,allergens:"D, E, I, L, 1, 2, 3"},
+      {id:"togo-pizza-prociutto-funghi",category:"Mini-Pizza",name:"Prociutto Funghi",description:"Mit Truthahnschinken und Champignons",price:12,allergens:"D, I, 1, 2, 3"},
+      {id:"togo-pizza-veggie",category:"Mini-Pizza",name:"Veggie",description:"Mit verschiedenen Gemüsesorten",price:12.5,allergens:"D, E, I, 2, 4",vegetarian:true},
+      {id:"togo-pizza-meeresfruechte",category:"Mini-Pizza",name:"Meeresfrüchte",description:"Mit Meeresfrüchten",price:12.5,allergens:"B, C, D, N, I, 2"},
+      {id:"togo-pizza-krabben",category:"Mini-Pizza",name:"Krabben",description:"Mit Krewetten",price:12.5,allergens:"C, D, I, 2"},
+      {id:"togo-pizza-mista",category:"Mini-Pizza",name:"Mista",description:"Mit Thunfisch, Truthahnschinken, Champignons und Spinat",price:13.5,allergens:"B, D, G, 8, 12, 2"},
+      {id:"togo-pizza-vier-kaese",category:"Mini-Pizza",name:"4 Käse",description:"Mit verschiedenen Käsesorten",price:13.5,allergens:"D, I, 2",vegetarian:true},
+      {id:"togo-pizza-tonno-cipolla",category:"Mini-Pizza",name:"Tonno e Cipolla",description:"Mit Thunfisch und Zwiebeln",price:13,allergens:"B, D, I, 2"},
+      {id:"togo-pizza-mozzarella-rucola",category:"Mini-Pizza",name:"Mozzarella Rucola",description:"Mit Mozzarella und Rucola",price:14.5,allergens:"D, I",vegetarian:true},
+      {id:"togo-pizza-pesto",category:"Mini-Pizza",name:"Pesto",description:"Mit Spinat, Tomaten und Pestosauce",price:14.5,allergens:"D, I, 2",vegetarian:true},
+      {id:"togo-pizza-ana",category:"Mini-Pizza",name:"Ana",description:"Mit Truthahnschinken, Rucola und Grana Padano",price:15,allergens:"D, I, 1, 2, 3"},
+      {id:"togo-pizza-rita",category:"Mini-Pizza",name:"Rita",description:"Mit Paprika, Schafskäse und Rindersalami",price:14.5,allergens:"D, I, 1, 2"},
+
+      {id:"togo-pasta-pomodoro",category:"Pasta",name:"Sugo di Pomodori",description:"Mit hausgemachter Tomatensauce",price:8,allergens:"I, A, 2, 13",vegetarian:true},
+      {id:"togo-pasta-arrabbiata",category:"Pasta",name:"All Arrabiata",description:"Mit Tomatensauce, Zwiebeln, Knoblauch und Chili",price:8.5,allergens:"I, A, 2, 12",vegetarian:true},
+      {id:"togo-pasta-bolognese",category:"Pasta",name:"Ragù alla Bolognese",description:"Mit Rinderhackfleisch in Tomatensauce",price:9,allergens:"I, A, E, 2, 13"},
+      {id:"togo-pasta-aglio",category:"Pasta",name:"Aglio e Olio",description:"Mit Knoblauch, Peperoni und Olivenöl",price:9.5,allergens:"I, A, 2, 13",vegetarian:true},
+      {id:"togo-pasta-gorgonzola",category:"Pasta",name:"Gorgonzola",description:"Mit Gorgonzola-Sahnesauce",price:11,allergens:"I, A, D",vegetarian:true},
+      {id:"togo-pasta-carbonara",category:"Pasta",name:"Carbonara",description:"Mit Truthahnschinken und Sahnesauce",price:11,allergens:"I, A, K, D, 1, 2, 8, 12"},
+      {id:"togo-pasta-matteo",category:"Pasta",name:"Matteo",description:"Mit Schafskäse, Oliven und frischen Tomaten",price:12,allergens:"I, A, D, 13",vegetarian:true},
+      {id:"togo-pasta-quattro",category:"Pasta",name:"Quattro Formaggi",description:"Mit verschiedenen Käsesorten in Sahnesauce",price:12.5,allergens:"A, D, E, 2, 3, 12",vegetarian:true},
+      {id:"togo-pasta-pollo-funghi",category:"Pasta",name:"Pollo Funghi",description:"Mit Hähnchenbruststücken und Champignon-Sahnesauce",price:13.5,allergens:"A, D, E, N, I, 12"},
+      {id:"togo-pasta-pollo-curry",category:"Pasta",name:"Pollo Curry",description:"Mit Hähnchenbruststücken und Curry-Sahnesauce",price:14,allergens:"A, D, E, 2, 3, 12"},
+      {id:"togo-forno-cannelloni",category:"Al Forno",name:"Cannelloni",description:"Mit Schafskäse und Spinat",price:10.5,allergens:"A, D, E, I, 2, 12"},
+      {id:"togo-forno-lasagne",category:"Al Forno",name:"Lasagne",description:"Mit Rinderbolognese, Tomatensauce und Gouda",price:11.5,allergens:"A, D, E, I, 2, 12"},
+
+      {id:"togo-salat-mista",category:"Salate",name:"Mista",description:"Blattsalat der Saison mit Tomaten, Karotten und Gurke",price:8,vegetarian:true},
+      {id:"togo-salat-capricciosa",category:"Salate",name:"Capricciosa",description:"Blattsalat mit Ei, Tomaten, Karotten, Thunfisch, Artischocken, roten Zwiebeln, Käse und Oliven",price:11.5,allergens:"A, B, D, I, 1, 2, 3, 13"},
+      {id:"togo-salat-matteo",category:"Salate",name:"Matteo",description:"Blattsalat mit Schafskäse, Paprika, Tomaten, Karotten, Gurke, schwarzen Oliven und roten Zwiebeln",price:11.5,allergens:"D, 13",vegetarian:true},
+      {id:"togo-salat-pollo",category:"Salate",name:"Pollo",description:"Blattsalat mit Hähnchenbruststücken, Tomaten, Karotten, Gurke und roten Zwiebeln",price:12.5,allergens:"M"},
+      {id:"togo-dressing-vinaigrette",category:"Dressings",name:"Vinaigrette Aceto Balsamico",description:"Aceto Balsamico, Rapsöl, Olivenöl, Knoblauch, Honig, Apfelsaft und Zitronensaft",price:0,priceLabel:"inklusive",allergens:"2",vegetarian:true},
+      {id:"togo-dressing-joghurt",category:"Dressings",name:"Joghurt Dressing",description:"Mit Naturjoghurt und Zitronensaft",price:0,priceLabel:"inklusive",allergens:"M",vegetarian:true},
+
+      {id:"togo-pizza-extra-1",category:"Pizza Extras",name:"Extras 1",description:"Paprika, Oliven, Ananas, Peperoni, Kapern, Tomaten, Zwiebeln, Spinat, Mais, Käse, Broccoli oder Champignons",price:1.5},
+      {id:"togo-pizza-extra-2",category:"Pizza Extras",name:"Extras 2",description:"Artischocken, Schafskäse, Sardellen, Rucola, Truthahnschinken oder Rindersalami",price:2.5},
+      {id:"togo-pizza-extra-3",category:"Pizza Extras",name:"Extras 3",description:"Bolognese, Gorgonzola, Mozzarella, Pesto, Thunfisch oder Grana Padano",price:3.5},
+      {id:"togo-pizza-extra-4",category:"Pizza Extras",name:"Extras 4",description:"Meeresfrüchte, Krewetten oder Hähnchenbrust",price:4.5},
+      {id:"togo-pasta-extra-1",category:"Pasta & Salat Extras",name:"Extras 1",description:"Broccoli, Paprika, Oliven, Ananas, Peperoni, Tomaten, Zwiebeln, Spinat, Mais, Ei, Käse oder Champignons",price:1.5},
+      {id:"togo-pasta-extra-2",category:"Pasta & Salat Extras",name:"Extras 2",description:"Schafskäse, Artischocken, Truthahnschinken, Sardellen oder Rucola",price:2.5},
+      {id:"togo-pasta-extra-3",category:"Pasta & Salat Extras",name:"Extras 3",description:"Salami, Pesto, Mozzarella, Rinderhackfleisch, Grana Padano, Gorgonzola oder Thunfisch",price:3.5},
+      {id:"togo-pasta-extra-4",category:"Pasta & Salat Extras",name:"Extras 4",description:"Krabben, Meeresfrüchte, luftgetrockneter Schinken oder Hähnchenbruststücke",price:4.5}
+    ]
+    };
+
+    function readArray(source,name){
+      const start=source.indexOf("const "+name+" =");
+      if(start<0) throw new Error("Fehlt: "+name);
+      const from=source.indexOf("[",start);
+      const tail=source.slice(from);
+      const end=name.includes("CATEGORIES")?tail.indexOf("];"):tail.search(/\n\s*\];/);
+      if(end<0) throw new Error("Menüdaten unvollständig: "+name);
+      const raw=name.includes("CATEGORIES")?tail.slice(0,end+1):tail.slice(0,end)+"]";
+      return Function('"use strict";return ('+raw+')')();
     }
 
     async function loadMenus(){
-      const source=await fetch("./index.html",{cache:"no-store"}).then(r=>r.text());
-      state.restaurantCategories=readArray(source,"const MENU_CATEGORIES =","const ARASCO_PRODUCTS");
-      state.restaurant=readArray(source,"const DEFAULT_RESTAURANT_MENU =","let toGoMenuCache");
-      state.togoCategories=readArray(source,"const TO_GO_CATEGORIES =","const DEFAULT_TO_GO_MENU");
-      state.togo=readArray(source,"const DEFAULT_TO_GO_MENU =","const $ =");
-      await applyPublicOverrides();
       if(lockedMode){
         document.querySelector(".tabs").style.display="none";
         document.querySelector(".hero .muted").textContent=lockedMode==="restaurant"?"Speisekarte Restaurant":"Speisekarte To Go";
       }
-      render();
+      Object.assign(state,fallbackMenus);
+      const notice=document.createElement("div");
+      notice.className="muted";
+      notice.style.cssText="text-align:center;margin:8px 0";
+      notice.textContent="Aktuelle Karte wird geladen …";
+      document.getElementById("menu").before(notice);
+      const refresh=async()=>{
+        try{
+          const source=await fetch("./index.html",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text()});
+          const menus={restaurantCategories:readArray(source,"MENU_CATEGORIES"),restaurant:readArray(source,"DEFAULT_RESTAURANT_MENU"),togoCategories:readArray(source,"TO_GO_CATEGORIES"),togo:readArray(source,"DEFAULT_TO_GO_MENU")};
+          Object.assign(state,menus);
+        }catch(error){console.info("Standardkarte",error)}
+        const current=await applyPublicOverrides();
+        state.menuCurrent=current;
+        notice.textContent=current?"":"Preise und Verfügbarkeit bitte bei der Bedienung bestätigen.";
+        render();
+      };
+      const timer=setTimeout(()=>{notice.textContent="Preise und Verfügbarkeit bitte bei der Bedienung bestätigen.";render()},2500);
+      try{await refresh()}finally{clearTimeout(timer)}
     }
 
     async function applyPublicOverrides(){
@@ -122,9 +329,10 @@
           const map=new Map(overrides.map(item=>[item.id,item]));
           const defaults=state[key].map(item=>({...item,...(map.get(item.id)||{})}));
           const ids=new Set(defaults.map(item=>item.id));
-          state[key]=[...defaults,...overrides.filter(item=>!ids.has(item.id))].filter(item=>item.active!==false);
+          state[key]=[...defaults,...overrides.filter(item=>!ids.has(item.id)&&item.id!=="__dailyMenu")].filter(item=>item.active!==false);
         }
-      }catch(error){console.info("Öffentliche Karte nutzt gespeicherte Standarddaten.",error?.message||error)}
+      return true;
+      }catch(error){console.info("Öffentliche Karte nutzt gespeicherte Standarddaten.",error?.message||error);return false}
     }
 
     function renderDailyMenu(){
@@ -133,7 +341,7 @@
       section.hidden=!menu?.dishes.length;
       section.innerHTML=section.hidden ? "" : `<h2>${esc(menu.title || "Tageskarte")}</h2><div class="grid">${menu.dishes.map(dish=>card({
         ...dish,
-        priceLabel:dish.price ? euro(Number(dish.price.replace(",", "."))) : "–"
+        priceLabel:dish.price ? euro(Number(String(dish.price).replace(",", "."))) : "–"
       },false)).join("")}</div>`;
     }
 
@@ -153,7 +361,7 @@
       }).join("")||'<div class="empty">Keine passenden Gerichte gefunden.</div>';
     }
 
-    function card(item, canOrder=orderingEnabled){return `<article class="card"><div class="head"><div><div class="name">${esc(item.name||"-")}</div>${item.size?`<div class="muted">${esc(item.size)}</div>`:""}</div><div class="price">${item.priceLabel?esc(item.priceLabel):euro(item.price)}</div></div>${item.description?`<div class="desc">${esc(item.description)}</div>`:""}<div class="meta">${item.vegetarian?'<span class="badge veg">🌿 Vegetarisch</span>':""}${item.allergens?`<span class="badge">Allergene: ${esc(item.allergens)}</span>`:""}</div>${canOrder?`<button class="add" type="button" data-add="${esc(item.id)}">+ Zur Bestellung</button>`:""}</article>`}
+    function card(item, canOrder=orderingEnabled&&state.menuCurrent){return `<article class="card"><div class="head"><div><div class="name">${esc(item.name||"-")}</div>${item.size?`<div class="muted">${esc(item.size)}</div>`:""}</div><div class="price">${item.priceLabel?esc(item.priceLabel):euro(item.price)}</div></div>${item.description?`<div class="desc">${esc(item.description)}</div>`:""}<div class="meta">${item.vegetarian?'<span class="badge veg">🌿 Vegetarisch</span>':""}${item.allergens?`<span class="badge">Allergene: ${esc(item.allergens)}</span>`:""}</div>${canOrder?`<button class="add" type="button" data-add="${esc(item.id)}">+ Zur Bestellung</button>`:""}</article>`}
 
     function cartTotal(){return state.cart.reduce((sum,row)=>sum+Number(row.price||0)*row.qty,0)}
     function renderCart(){
@@ -171,7 +379,7 @@
       renderCart();
     }
     async function submitOrder(){
-      if(state.submitting||!state.cart.length||!state.db)return;
+      if(state.submitting||!state.cart.length||!state.db||!state.menuCurrent)return;
       if(orderingEnabled&&!state.auth?.currentUser){alert("Die sichere Verbindung ist noch nicht bereit. Bitte laden Sie die Seite neu oder rufen Sie Ihre Bedienung.");return}
       state.submitting=true;const button=document.getElementById("sendOrder");button.disabled=true;button.textContent="Bestellung wird gesendet …";
       try{
