@@ -11,7 +11,8 @@ function decimal(value) {
 }
 
 export function parseInvoiceMetadata(text) {
-  const clean = text.replace(/[–—−]/g, "-");
+  const clean = text.replace(/[–—−]/g, "-").replace(
+    /(\b(?:rechn?ung|recnung|rechuna)\s+nr\.)[ \t]+3[ \t]+(?=\d{4,12}[ \t]*(?:[|.]|$))/gim,"$1: ");
   const numberMatch = /\b(?:rechnung(?:s)?|rechung(?:s)?|recnung(?:s)?|rechuna|rechn\.?|quittung(?:s)?|beleg)\s*[-.]?\s*(?:nr\.?|nummer|#)[\s:#.=+]*(?:\r?\n[ \t]*)?([A-Z0-9@][A-Z0-9@./-]*(?:[ \t]*[-/][ \t]*[A-Z0-9]+)*)/i.exec(clean);
   const tillNumber = /^\s*(?:rechun[ge]?|rechnun[ge]?)\s*[-.]?\s*(?:[NM]r\.?)\s*[:.]?\s*(\d{4,12})(?![\d/.,-])\s*$/im.exec(clean)?.[1];
   let number = (numberMatch?.[1] || tillNumber || "").replace(/\s/g, "").replace(/^@(?=\d)/, "0");
@@ -208,7 +209,7 @@ async function readLocalReceiptQr(canvas) {
 async function readInvoiceScan(worker, image, options) {
   const result = await worker.recognize(image, options);
   const closingLine = result.data.lines?.find(line => /vielen dank|auf wiedersehen/i.test(line.text));
-  const tableLine=result.data.lines?.find(line=>/\btisch\s*[:#]?\s*\d/i.test(line.text));
+  const tableLine=result.data.lines?.find(line=>/^\s*[|_ -]*tis(?:ch?)?\s*[:#]?\s*[1Il0-9]/i.test(line.text));
   return {...evaluateInvoiceScan(result.data.text), closingBottom:closingLine?.bbox?.y1, tableBox:tableLine?.bbox};
 }
 
@@ -290,6 +291,9 @@ export function chooseInvoiceScan(scans) {
   }
   const uniqueNumbers = [...new Set(scans.map(scan=>scan.metadata.number).filter(Boolean))];
   if(uniqueNumbers.length>1 && !uniqueNumbers.every(n=>metadata.number.startsWith(n))) metadata.number="";
+  const focusedNumbers = scans.filter(scan => scan.focusedNumber && /^\d{4,12}$/.test(scan.metadata.number))
+    .map(scan => scan.metadata.number);
+  if (focusedNumbers.length >= 2 && new Set(focusedNumbers).size === 1) metadata.number = focusedNumbers[0];
   return {...best, metadata};
 }
 
@@ -631,7 +635,7 @@ export function setupInvoice({canUse, preparePhoto}) {
   let scannedTillReceipt = false;
   let sourceTaxes = [];
   const status = byId("invoiceStatus");
-  const versionLabel=document.createElement("small");versionLabel.textContent="Scanner v34 – OCR + QR";status.before(versionLabel);
+  const versionLabel=document.createElement("small");versionLabel.textContent="Scanner v35 – OCR + QR";status.before(versionLabel);
   const missingMetadata = byId("invoiceMissingMetadata");
   const metadataHomes = [...form.querySelectorAll("[data-invoice-metadata-home]")]
     .map(home => ({home, label:home.firstElementChild, input:form.elements[home.dataset.invoiceMetadataHome]}));
@@ -1019,13 +1023,13 @@ export function setupInvoice({canUse, preparePhoto}) {
       }
       const mainScan=await readInvoiceScan(worker, enhanced);
       scans.push(mainScan);
-      if (!chooseInvoiceScan(scans).metadata.number && mainScan.tableBox && active()) {
+      if (mainScan.tableBox && (mainScan.metadata.number || "").length < 4 && active()) {
         const box = mainScan.tableBox;
         const src = paper || prepared;
         const height = Math.max(8, box.y1 - box.y0);
         // The invoice number is printed on the line immediately above Tisch.
         for (const [above, below] of [[1.45,.12],[2.25,.04]]) {
-          if (!active() || chooseInvoiceScan(scans).metadata.number) break;
+          if (!active()) break;
           const top = Math.max(0, Math.floor(box.y0 - height * above));
           const bottom = Math.min(src.height, Math.ceil(box.y0 + height * below));
           if (bottom <= top) continue;
@@ -1042,7 +1046,7 @@ export function setupInvoice({canUse, preparePhoto}) {
           context.drawImage(src, 0, top, src.width, bottom - top, padding, padding, textWidth, textHeight);
           await worker.setParameters({tessedit_pageseg_mode:"7"});
           const read = await readInvoiceScan(worker, line);
-          scans.push({...read, score:-1, parsed:{...read.parsed, rows:[]}});
+          scans.push({...read, focusedNumber:true, score:-1, parsed:{...read.parsed, rows:[]}});
         }
       }
       const headerFields = chooseInvoiceScan(scans).metadata;
