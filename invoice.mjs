@@ -251,15 +251,17 @@ export function chooseInvoiceScan(scans) {
   return {...best, metadata};
 }
 
-function invoicePdf(fields, rows, amounts) {
+function invoicePdf(fields, rows, amounts, draft = false) {
   const Pdf = window.jspdf?.jsPDF;
   if (!Pdf) throw new Error("PDF-Modul konnte nicht geladen werden.");
   const pdf = new Pdf();
   pdf.setProperties({title:invoiceEmailSubject + " · " + fields.get("number").trim()});
   if (!pdf.autoTable) throw new Error("PDF-Tabellenmodul konnte nicht geladen werden.");
-  const germanDate = date => date.split("-").reverse().join(".");
+  const germanDate = date => date ? date.split("-").reverse().join(".") : "nicht erkannt";
+  const displayMoney = cents => Number.isFinite(cents) ? money(cents) : "—";
   pdf.addImage(matteoLogo, "JPEG", 135, 14, 25, 16.6);
   pdf.setFontSize(10);
+  if(draft){pdf.setFont("helvetica","bold");pdf.text("ENTWURF – NICHT VERSENDEN",15,19);pdf.setFont("helvetica","normal");}
   pdf.text([
     "Pizzeria Ristorante Matteo GmbH", "Hunsrückenstraße 21 · 40213 Düsseldorf",
     "E-Mail: rechnung@ez-buero.de", "Tel.: 0211 86930015",
@@ -290,7 +292,7 @@ function invoicePdf(fields, rows, amounts) {
     ...options, startY:y+7, rowPageBreak:"avoid",
     head:[["Bezeichnung", "Menge", "Einzelpreis €", "Gesamtpreis €"]],
     columnStyles:{1:{halign:"right"},2:{halign:"right"},3:{halign:"right"}},
-    body:rows.map(row => [row.description, row.quantity, money(Math.round(decimal(row.price) * 100)), money(row.gross)])
+    body:rows.map(row => [row.description, row.quantity || "—", displayMoney(Math.round(decimal(row.price) * 100)), displayMoney(row.gross)])
   });
   y = pdf.lastAutoTable.finalY + 3;
   const summaryHeight = Math.max(19, (amounts.taxes.length + 1) * 5.2);
@@ -308,13 +310,13 @@ function invoicePdf(fields, rows, amounts) {
   const totals = [["Summe",amounts.total],["Rabatt",amounts.rebate],["TOTAL",amounts.total - amounts.rebate]];
   totals.forEach(([label,value], index) => {
     pdf.text(label, 123, y + 5 + index * 6);
-    pdf.text(money(value), 186, y + 5 + index * 6, {align:"right"});
+    pdf.text(displayMoney(value), 186, y + 5 + index * 6, {align:"right"});
   });
   pdf.setFont("helvetica","normal");
   y = Math.max(y + 19, pdf.lastAutoTable.finalY) + 15;
   const paymentText = fields.get("payment") === "paid"
     ? ["Bereits bezahlt.", ...(fields.get("paymentMethod") ? ["Bezahlmittel: " + fields.get("paymentMethod")] : [])]
-    : ["Bitte überweisen Sie den Gesamtbetrag unter Angabe der Rechnungsnummer.", "Bezahlmittel: Überweisung"];
+    : fields.get("payment") === "open" ? ["Bitte überweisen Sie den Gesamtbetrag unter Angabe der Rechnungsnummer.", "Bezahlmittel: Überweisung"] : ["Zahlungsstatus nicht erkannt."];
   pdf.text(paymentText, 15, y);
   pdf.text(["Mit freundlichen Grüßen","Team Pizzeria Ristorante Matteo GmbH"], 15, y+17);
   pdf.setFontSize(8);
@@ -618,25 +620,21 @@ export function setupInvoice({canUse, preparePhoto}) {
     if (!canUse() || !photoUrl) return;
     if (file && pdfUrl) { window.open(pdfUrl,"_blank","noopener"); return; }
     try {
-      const Pdf = window.jspdf?.jsPDF;
-      if (!Pdf) throw new Error("PDF-Modul nicht verfügbar");
-      const pdf = new Pdf();
       const f = new FormData(form);
-      const val = name => String(f.get(name) || "").trim();
-      pdf.setProperties({title:"Matteo - Rechnungsentwurf"});
-      pdf.setFontSize(15);
-      pdf.text("RECHNUNGSENTWURF - NICHT VERSENDEN",15,19);
-      pdf.setFontSize(10);
-      pdf.text(["Pizzeria Ristorante Matteo GmbH","Hunsrückenstraße 21 · 40213 Düsseldorf"],15,30);
-      pdf.text([val("recipient") || "Empfänger: fehlt",val("street") || "",val("city") || ""],15,48);
-      pdf.text(["Rechnung Nr.: "+(val("number") || "nicht erkannt"),"Datum: "+(val("date") || "nicht erkannt"),"Leistungsdatum: "+(val("serviceDate") || "nicht erkannt")],15,68);
       const recognized = getRows().filter(row=>row.description);
-      pdf.autoTable({startY:88,head:[["Bezeichnung","Menge","Einzelpreis","MwSt."]],body:recognized.map(row=>[row.description,row.quantity || "?",row.price || "?",row.tax || "?"]),styles:{fontSize:9}});
-      let y=pdf.lastAutoTable.finalY+8;
-      if(y>255){pdf.addPage();y=20;}
-      pdf.text(["Bon-Gesamtbetrag (OCR): "+(val("printedTotal") || "nicht erkannt"),"Unvollständige Angaben. Keine gültige Rechnung."],15,y);
+      for(const row of recognized){
+        const q=decimal(row.quantity), p=decimal(row.price);
+        row.gross=q>0 && Number.isFinite(p)?Math.round(q*p*100):NaN;
+      }
+      let amounts;
+      try{amounts=invoiceAmounts(recognized,f.get("discount"),sourceTaxes);}
+      catch{
+        amounts={total:NaN,rebate:NaN,taxes:sourceTaxes.map(t=>[t.rate+" %",money(t.net),money(t.vat),money(t.gross)])};
+      }
+      if(!f.get("number"))f.set("number","nicht erkannt");
+      if(!f.get("recipient"))f.set("recipient","Empfänger fehlt");
       if(draftUrl) URL.revokeObjectURL(draftUrl);
-      draftUrl=URL.createObjectURL(pdf.output("blob"));
+      draftUrl=URL.createObjectURL(invoicePdf(f,recognized,amounts,true));
       window.open(draftUrl,"_blank","noopener");
     } catch(e){status.textContent=e.message;}
   };
