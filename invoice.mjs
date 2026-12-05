@@ -502,6 +502,12 @@ export function setupInvoice({canUse, preparePhoto}) {
   form.querySelector("#invoiceStatus").after(receiptPanel);
   const receiptImg = receiptPanel.querySelector("img");
   const [receiptOpen,receiptShare] = receiptPanel.querySelectorAll("button");
+  receiptOpen.textContent = "Originalfoto als PDF (optional)";
+  receiptShare.textContent = "Originalfoto teilen";
+  const originalOptions = document.createElement("details");
+  originalOptions.innerHTML = "<summary>Originalfoto exportieren (keine Rechnung)</summary>";
+  receiptOpen.parentElement.before(originalOptions);
+  originalOptions.append(receiptOpen.parentElement);
   const receiptStatus = receiptPanel.querySelector("p");
   let receiptUrl, receiptFile;
   function resetReceipt() {
@@ -519,7 +525,7 @@ export function setupInvoice({canUse, preparePhoto}) {
     receiptImg.onload = () => {
       if(receiptImg.getAttribute("src") !== url) return;
       receiptOpen.disabled = receiptShare.disabled = false;
-      receiptStatus.textContent = "Originalbon bereit. PDF ohne Texterkennung möglich.";
+      receiptStatus.textContent = "Originalbon sichtbar. Die richtige Rechnung wird nach der Texterkennung erstellt.";
     };
     receiptImg.onerror = () => {receiptStatus.textContent = "Foto nicht lesbar. Bitte JPEG oder PNG auswählen.";};
     receiptImg.src = url;
@@ -574,6 +580,9 @@ export function setupInvoice({canUse, preparePhoto}) {
     refresh();
   };
   const actions = ["invoicePreview", "invoiceDownload", "invoiceShare"].map(byId);
+  actions[0].textContent = "Rechnung als PDF öffnen";
+  actions[1].textContent = "Rechnung herunterladen";
+  actions[2].textContent = "Rechnung per E-Mail teilen";
   let file, pdfUrl, photoUrl, cropUrl, originalPhoto, session = 0, loadingOcr, buildTimer;
   const getRows = () => [...rowsNode.children].map(node => Object.fromEntries(
     [...node.querySelectorAll("input,select")].map(input => [input.name, input.value.trim()])
@@ -586,6 +595,8 @@ export function setupInvoice({canUse, preparePhoto}) {
     missingTaxPanel.hidden = true;
     clearTimeout(buildTimer);
     if (photo.disabled || cropUrl || !photoUrl) return;
+    correction.hidden = false;
+    correction.open = true;
     missingTaxPanel.hidden = !missingTaxFields().length || !getRows().some(row => row.description);
 
     const invalid = [...form.elements].find(input =>
@@ -860,21 +871,22 @@ export function setupInvoice({canUse, preparePhoto}) {
     reference.hidden = false;
     reference.open = false;
     status.textContent = "Foto wird auf diesem Gerät gelesen …";
-    let worker, timer;
+    let worker, timer, scanError;
     let finished = false;
     const scans = [];
     const active = () => !finished && scan === session && canUse();
     const collect = async () => {
       await loadOcr();
       if (!active()) return;
-      const created = await window.Tesseract.createWorker("deu+eng", 1);
+      status.textContent = "Deutsche Texterkennung wird gestartet …";
+      const created = await window.Tesseract.createWorker("deu", 1, {logger:m=>{if(active() && m.status === "recognizing text") status.textContent = "Bon wird gelesen … "+Math.round(m.progress*100)+" %";}});
       if (!active()) {
         void created.terminate().catch(() => {});
         return;
       }
       worker = created;
       status.textContent = "Bon wird gelesen …";
-      const prepared = await preparePhoto(image);
+      const prepared = await preparePhoto(alternatePhoto || image);
       if (!active()) return;
       const paper = prepareReceiptPhoto(prepared,0);
       const enhanced = enhanceReceiptPhoto(paper || prepared);
@@ -893,7 +905,7 @@ export function setupInvoice({canUse, preparePhoto}) {
       const closingBottom = scans[0].closingBottom;
       const textHeight = Math.ceil(closingBottom + (enhanced?.height || 0) * .012);
       const trimClosing = textHeight > enhanced?.height * .45 && textHeight < enhanced.height * .95;
-      const alternatives = trimClosing ? ["text"] : alternatePhoto ? [] : paper ? ["paper"] : ["page"];
+      const alternatives = trimClosing ? ["text","page"] : paper ? ["paper","page"] : ["page"];
       for (const mode of alternatives) {
         const best = chooseInvoiceScan(scans);
         if (best.balanced && best.metadata.number && best.metadata.date && best.metadata.serviceDate && best.metadata.payment) break;
@@ -911,7 +923,7 @@ export function setupInvoice({canUse, preparePhoto}) {
         && active()) {
         status.textContent = "Zweiter Bildausschnitt wird gelesen …";
         try {
-          const whole = await preparePhoto(alternatePhoto);
+          const whole = await preparePhoto(image);
           if (!active()) return;
           const wholePaper = prepareReceiptPhoto(whole, 0);
           const wholeImage = enhanceReceiptPhoto(wholePaper || whole);
@@ -937,8 +949,8 @@ export function setupInvoice({canUse, preparePhoto}) {
     try {
       await Promise.race([
         collect(),
-        new Promise(resolve => { timer = setTimeout(resolve, 35000); })
-      ]).catch(() => {});
+        new Promise(resolve => { timer = setTimeout(()=>{scanError = new Error("Zeitlimit erreicht");resolve();}, 150000); })
+      ]).catch(error => {scanError = error;});
       finished = true;
       if (!scans.length) throw new Error("Kein Scanergebnis");
       if (scan !== session || !canUse()) return;
@@ -962,7 +974,7 @@ export function setupInvoice({canUse, preparePhoto}) {
         photo.disabled = startScan.disabled = pickPhoto.disabled = openCrop.disabled = false;
         photo.value = "";
         refresh();
-        if (!scans.length) status.textContent = "Scan konnte nicht abgeschlossen werden. Bitte erneut scannen oder ein Foto auswählen.";
+        if (!scans.length) status.textContent = "Texterkennung fehlgeschlagen: "+(scanError?.message || "Kein Text erkannt")+". Bitte Bon vollständig und ohne Reflexion fotografieren.";
       }
       if (worker) void worker.terminate().catch(() => {});
     }
@@ -1001,7 +1013,7 @@ export function setupInvoice({canUse, preparePhoto}) {
       actionRow.hidden = false;
       correction.hidden = true;
       correction.open = false;
-      status.textContent = "PDF für Bon Nr. " + fields.get("number").trim() + " fertig.";
+      status.textContent = "Rechnung für Bon Nr. " + fields.get("number").trim() + " fertig. Bitte PDF vor Versand prüfen.";
     } catch (error) {
       correction.hidden = false;
       status.textContent = error.message;
