@@ -68,9 +68,10 @@ export function parseInvoiceMetadata(text) {
 }
 
 function normalizeReceiptName(name) {
-  const key=name.toLocaleLowerCase("de").replace(/[^\p{L}\p{N}]/gu,"");
-  const corrections={extrakopen:"Extra Kapern",extrakapen:"Extra Kapern",extrakapern:"Extra Kapern",pizzasalam1:"Pizza Salami",pizzasalami:"Pizza Salami"};
-  return corrections[key] || name;
+  const key = name.normalize("NFKC").toLocaleLowerCase("de").replace(/[^\p{L}\p{N}|!]/gu,"");
+  if (/^pizzasalam[iı1l|!]$/.test(key)) return "Pizza Salami";
+  if (["extrakopen","extrakapen","extrakapern"].includes(key)) return "Extra Kapern";
+  return name;
 }
 function normalizeReceiptMoney(line) {
   return line
@@ -107,7 +108,7 @@ export function parseInvoice(text) {
     const [description, quantity, price, total, code] = receipt
       ? [receipt[2].slice(0, stop).replace(/[\s._|~=–—«*:+„“”()[\]-]+$/g, ""), receipt[1].replace(/[Il|T]/gi, "1"), prices?.[1] || "", prices?.[2] || "", prices?.[3] || single?.[2]]
       : table.slice(1);
-    if (!/\p{L}{2}/u.test(description) || /^(rabatt|total|summe|mwst|ust)\b/i.test(description)) continue;
+    if (!/\p{L}{2}/u.test(normalizeReceiptName(description)) || /^(rabatt|total|summe|mwst|ust)\b/i.test(description)) continue;
     const cents = toCents(price);
     const lineTotal = toCents(total);
     const originalQuantity = decimal(quantity);
@@ -338,7 +339,7 @@ function invoicePdf(fields, rows, amounts, draft = false) {
     ...options, startY:y+7, rowPageBreak:"avoid",
     head:[["Bezeichnung", "Menge", "Einzelpreis €", "Gesamtpreis €"]],
     columnStyles:{1:{halign:"right"},2:{halign:"right"},3:{halign:"right"}},
-    body:rows.map(row => [row.description, row.quantity || "—", displayMoney(Math.round(decimal(row.price) * 100)), displayMoney(row.gross)])
+    body:rows.map(row => [normalizeReceiptName(row.description), row.quantity || "—", displayMoney(Math.round(decimal(row.price) * 100)), displayMoney(row.gross)])
   });
   y = pdf.lastAutoTable.finalY + 3;
   const summaryHeight = Math.max(19, (amounts.taxes.length + 1) * 5.2);
@@ -635,7 +636,7 @@ export function setupInvoice({canUse, preparePhoto}) {
   let scannedTillReceipt = false;
   let sourceTaxes = [];
   const status = byId("invoiceStatus");
-  const versionLabel=document.createElement("small");versionLabel.textContent="Scanner v35 – OCR + QR";status.before(versionLabel);
+  const versionLabel=document.createElement("small");versionLabel.textContent="Scanner v36 – OCR + QR";status.before(versionLabel);
   const missingMetadata = byId("invoiceMissingMetadata");
   const metadataHomes = [...form.querySelectorAll("[data-invoice-metadata-home]")]
     .map(home => ({home, label:home.firstElementChild, input:form.elements[home.dataset.invoiceMetadataHome]}));
