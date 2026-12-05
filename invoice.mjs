@@ -607,6 +607,39 @@ export function setupInvoice({canUse, preparePhoto}) {
     refresh();
   };
   const actions = ["invoicePreview", "invoiceDownload", "invoiceShare"].map(byId);
+  const draftButton = document.createElement("button");
+  draftButton.type = "button";
+  draftButton.className = "btn";
+  draftButton.textContent = "Rechnungsvorschau als PDF";
+  draftButton.hidden = true;
+  receiptPanel.prepend(draftButton);
+  let draftUrl;
+  draftButton.onclick = () => {
+    if (!canUse() || !photoUrl) return;
+    if (file && pdfUrl) { window.open(pdfUrl,"_blank","noopener"); return; }
+    try {
+      const Pdf = window.jspdf?.jsPDF;
+      if (!Pdf) throw new Error("PDF-Modul nicht verfügbar");
+      const pdf = new Pdf();
+      const f = new FormData(form);
+      const val = name => String(f.get(name) || "").trim();
+      pdf.setProperties({title:"Matteo - Rechnungsentwurf"});
+      pdf.setFontSize(15);
+      pdf.text("RECHNUNGSENTWURF - NICHT VERSENDEN",15,19);
+      pdf.setFontSize(10);
+      pdf.text(["Pizzeria Ristorante Matteo GmbH","Hunsrückenstraße 21 · 40213 Düsseldorf"],15,30);
+      pdf.text([val("recipient") || "Empfänger: fehlt",val("street") || "",val("city") || ""],15,48);
+      pdf.text(["Rechnung Nr.: "+(val("number") || "nicht erkannt"),"Datum: "+(val("date") || "nicht erkannt"),"Leistungsdatum: "+(val("serviceDate") || "nicht erkannt")],15,68);
+      const recognized = getRows().filter(row=>row.description);
+      pdf.autoTable({startY:88,head:[["Bezeichnung","Menge","Einzelpreis","MwSt."]],body:recognized.map(row=>[row.description,row.quantity || "?",row.price || "?",row.tax || "?"]),styles:{fontSize:9}});
+      let y=pdf.lastAutoTable.finalY+8;
+      if(y>255){pdf.addPage();y=20;}
+      pdf.text(["Bon-Gesamtbetrag (OCR): "+(val("printedTotal") || "nicht erkannt"),"Unvollständige Angaben. Keine gültige Rechnung."],15,y);
+      if(draftUrl) URL.revokeObjectURL(draftUrl);
+      draftUrl=URL.createObjectURL(pdf.output("blob"));
+      window.open(draftUrl,"_blank","noopener");
+    } catch(e){status.textContent=e.message;}
+  };
   actions[0].textContent = "Rechnung als PDF öffnen";
   actions[1].textContent = "Rechnung herunterladen";
   actions[2].textContent = "Rechnung per E-Mail teilen";
@@ -621,6 +654,8 @@ export function setupInvoice({canUse, preparePhoto}) {
     actionRow.hidden = true;
     missingTaxPanel.hidden = true;
     clearTimeout(buildTimer);
+    draftButton.hidden = !photoUrl;
+    draftButton.disabled = photo.disabled || Boolean(cropUrl);
     if (photo.disabled || cropUrl || !photoUrl) return;
     correction.hidden = false;
     correction.open = false;
@@ -645,6 +680,7 @@ export function setupInvoice({canUse, preparePhoto}) {
       const description = index < 0 ? "" : rowsNode.children[index].querySelector('[name="description"]').value.trim();
       status.textContent = "Bon nicht vollständig erkannt. Bitte erneut automatisch lesen. Fehlende Angabe: " + label + (index < 0 ? "." :
         " bei Position " + (index + 1) + (description ? " (" + description + ")" : "") + ".");
+      correction.open = true;
       (index < 0 && !rowEdit.contains(invalid) ? metadataEdit : rowEdit).open = true;
       return;
     }
@@ -934,6 +970,18 @@ export function setupInvoice({canUse, preparePhoto}) {
       await worker.setParameters({tessedit_pageseg_mode:"6"});
       scans.push(await readInvoiceScan(worker, enhanced));
       const headerFields = chooseInvoiceScan(scans).metadata;
+      if(!headerFields.date && active()){
+        // Scan the date band separately, enlarged, without table or QR noise.
+        const src = paper || prepared;
+        const band = document.createElement("canvas");
+        const top = Math.floor(src.height*.12), height = Math.ceil(src.height*.29);
+        band.width = Math.min(2400,src.width*2);
+        band.height = Math.round(height*band.width/src.width);
+        band.getContext("2d").drawImage(src,0,top,src.width,height,0,0,band.width,band.height);
+        await worker.setParameters({tessedit_pageseg_mode:"11"});
+        const result = await readInvoiceScan(worker,enhanceReceiptPhoto(band));
+        scans.push({...result,score:-1,parsed:{...result.parsed,rows:[]}});
+      }
       if ((!headerFields.number || !headerFields.date || !headerFields.serviceDate) && enhanced?.width && enhanced?.height
         && active()) {
         status.textContent = "Rechnungsnummer und Datum werden geprüft …";
@@ -1103,6 +1151,9 @@ export function setupInvoice({canUse, preparePhoto}) {
     stopCamera();
     originalPhoto = null;
     resetReceipt();
+    if(draftUrl) URL.revokeObjectURL(draftUrl);
+    draftUrl = null;
+    draftButton.hidden = true;
     openCrop.hidden = true;
     openCrop.disabled = false;
     clearCrop();
