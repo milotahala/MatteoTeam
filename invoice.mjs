@@ -555,6 +555,12 @@ export function setupInvoice({canUse, preparePhoto}) {
     if(navigator.share && navigator.canShare?.({files:[f]})){await navigator.share({files:[f],title:"Originalbon - Pizzeria Ristorante Matteo GmbH"});return;}
     const a=document.createElement("a");a.href=receiptUrl;a.download=f.name;document.body.append(a);a.click();a.remove();
   }catch(e){if(e.name!=="AbortError")receiptStatus.textContent=e.message;}};
+  const retryScan = document.createElement("button");
+  retryScan.type = "button";
+  retryScan.className = "btn";
+  retryScan.textContent = "Bon erneut automatisch lesen";
+  receiptPanel.append(retryScan);
+  retryScan.onclick = () => { if(canUse() && originalPhoto && !photo.disabled) void scanInvoice(originalPhoto); };
   const metadataFields = ["number", "date", "time", "taxNumber", "serviceDate"];
   const recipientFields = ["recipient", "street", "city"];
   let scannedTillReceipt = false;
@@ -596,13 +602,13 @@ export function setupInvoice({canUse, preparePhoto}) {
     clearTimeout(buildTimer);
     if (photo.disabled || cropUrl || !photoUrl) return;
     correction.hidden = false;
-    correction.open = true;
+    correction.open = false;
     missingTaxPanel.hidden = !missingTaxFields().length || !getRows().some(row => row.description);
 
     const invalid = [...form.elements].find(input =>
       input.willValidate && !input.validity.valid && !recipientFields.includes(input.name));
     for (const {label,input} of metadataHomes) {
-      if (!input.validity.valid && label.parentElement !== missingMetadata) missingMetadata.append(label);
+      if (label.parentElement !== metadataHomes.find(item=>item.label===label).home) metadataHomes.find(item=>item.label===label).home.append(label);
     }
     missingMetadata.hidden = !missingMetadata.childElementCount;
     if (invalid) {
@@ -612,10 +618,11 @@ export function setupInvoice({canUse, preparePhoto}) {
         return;
       }
       correction.hidden = false;
+      status.textContent = "Bon nicht vollständig erkannt. Bitte erneut automatisch lesen oder Scan korrigieren.";
       const label = invalid.labels?.[0]?.firstChild?.textContent?.trim() || "Bon";
       const index = [...rowsNode.children].indexOf(invalid.closest(".invoiceLine"));
       const description = index < 0 ? "" : rowsNode.children[index].querySelector('[name="description"]').value.trim();
-      status.textContent = "Bitte prüfen: " + label + (index < 0 ? "." :
+      status.textContent = "Bon nicht vollständig erkannt. Bitte erneut automatisch lesen. Fehlende Angabe: " + label + (index < 0 ? "." :
         " bei Position " + (index + 1) + (description ? " (" + description + ")" : "") + ".");
       (index < 0 && !rowEdit.contains(invalid) ? metadataEdit : rowEdit).open = true;
       return;
@@ -886,7 +893,20 @@ export function setupInvoice({canUse, preparePhoto}) {
       }
       worker = created;
       status.textContent = "Bon wird gelesen …";
-      const prepared = await preparePhoto(alternatePhoto || image);
+      // Receipt-specific image preparation: preserve faint header and small type.
+      const source = alternatePhoto || image;
+      const imageUrl = URL.createObjectURL(source);
+      let prepared;
+      try {
+        const bitmap = new Image();
+        bitmap.src = imageUrl;
+        await bitmap.decode();
+        const scale = Math.min(1,2400/bitmap.naturalWidth,4800/bitmap.naturalHeight);
+        prepared = document.createElement("canvas");
+        prepared.width = Math.max(1,Math.round(bitmap.naturalWidth*scale));
+        prepared.height = Math.max(1,Math.round(bitmap.naturalHeight*scale));
+        prepared.getContext("2d").drawImage(bitmap,0,0,prepared.width,prepared.height);
+      } finally { URL.revokeObjectURL(imageUrl); }
       if (!active()) return;
       const paper = prepareReceiptPhoto(prepared,0);
       const enhanced = enhanceReceiptPhoto(paper || prepared);
@@ -898,9 +918,16 @@ export function setupInvoice({canUse, preparePhoto}) {
         status.textContent = "Rechnungsnummer und Datum werden geprüft …";
         await worker.setParameters({tessedit_pageseg_mode:"11"});
         const header = await readInvoiceScan(worker, enhanced, {rectangle:{
-          left:0, top:0, width:enhanced.width, height:Math.ceil(enhanced.height * .58)
+          left:0, top:0, width:enhanced.width, height:Math.ceil(enhanced.height * .40)
         }});
         scans.push({...header, score:-1, parsed:{...header.parsed, rows:[]}});
+        if(active() && (!header.metadata.number || !header.metadata.date)){
+          await worker.setParameters({tessedit_pageseg_mode:"6"});
+          const rawHeader = await readInvoiceScan(worker, paper || prepared, {rectangle:{
+            left:0,top:0,width:(paper || prepared).width,height:Math.ceil((paper || prepared).height*.40)
+          }});
+          scans.push({...rawHeader,score:-1,parsed:{...rawHeader.parsed,rows:[]}});
+        }
       }
       const closingBottom = scans[0].closingBottom;
       const textHeight = Math.ceil(closingBottom + (enhanced?.height || 0) * .012);
