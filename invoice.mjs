@@ -496,6 +496,59 @@ export function setupInvoice({canUse, preparePhoto}) {
   const correction = byId("invoiceCorrection");
   const reference = byId("invoiceReference");
   const actionRow = byId("invoiceActions");
+  const receiptPanel = document.createElement("section");
+  receiptPanel.hidden = true;
+  receiptPanel.innerHTML = '<h3>Bon-Vorschau</h3><img alt="Originalbon" style="display:block;width:100%;height:auto;max-width:650px;margin:auto"><div class="row"><button type="button" class="btn" disabled>Bon als PDF öffnen</button><button type="button" class="ghost" disabled>Bon-PDF teilen</button></div><p role="status"></p>';
+  form.querySelector("#invoiceStatus").after(receiptPanel);
+  const receiptImg = receiptPanel.querySelector("img");
+  const [receiptOpen,receiptShare] = receiptPanel.querySelectorAll("button");
+  const receiptStatus = receiptPanel.querySelector("p");
+  let receiptUrl, receiptFile;
+  function resetReceipt() {
+    if(receiptUrl) URL.revokeObjectURL(receiptUrl);
+    receiptUrl = receiptFile = null;
+    receiptOpen.disabled = receiptShare.disabled = true;
+    receiptImg.onload = receiptImg.onerror = null;
+    receiptImg.removeAttribute("src");
+    receiptPanel.hidden = true;
+  }
+  function showReceipt(url) {
+    resetReceipt();
+    receiptPanel.hidden = false;
+    receiptStatus.textContent = "Foto wird geöffnet …";
+    receiptImg.onload = () => {
+      if(receiptImg.getAttribute("src") !== url) return;
+      receiptOpen.disabled = receiptShare.disabled = false;
+      receiptStatus.textContent = "Originalbon bereit. PDF ohne Texterkennung möglich.";
+    };
+    receiptImg.onerror = () => {receiptStatus.textContent = "Foto nicht lesbar. Bitte JPEG oder PNG auswählen.";};
+    receiptImg.src = url;
+  }
+  function makeReceiptPdf() {
+    if(!canUse() || !receiptImg.naturalWidth || receiptPanel.hidden) return null;
+    if(receiptFile) return receiptFile;
+    const Pdf = window.jspdf?.jsPDF;
+    if(!Pdf) throw new Error("PDF-Bibliothek nicht verfügbar.");
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1,1800/receiptImg.naturalWidth,4800/receiptImg.naturalHeight);
+    canvas.width = Math.max(1,Math.round(receiptImg.naturalWidth*scale));
+    canvas.height = Math.max(1,Math.round(receiptImg.naturalHeight*scale));
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(receiptImg,0,0,canvas.width,canvas.height);
+    const w=80,h=w*canvas.height/canvas.width;
+    const pdf = new Pdf({orientation:"portrait",unit:"mm",format:[90,Math.max(100,h+10)],compress:true});
+    pdf.addImage(canvas.toDataURL("image/jpeg",.94),"JPEG",5,5,w,h);
+    receiptFile=new File([pdf.output("blob")],"Originalbon - Pizzeria Ristorante Matteo GmbH.pdf",{type:"application/pdf"});
+    receiptUrl=URL.createObjectURL(receiptFile);
+    return receiptFile;
+  }
+  receiptOpen.onclick=()=>{try{if(makeReceiptPdf())window.open(receiptUrl,"_blank","noopener");}catch(e){receiptStatus.textContent=e.message;}};
+  receiptShare.onclick=async()=>{try{
+    const f=makeReceiptPdf();if(!f)return;
+    if(navigator.share && navigator.canShare?.({files:[f]})){await navigator.share({files:[f],title:"Originalbon - Pizzeria Ristorante Matteo GmbH"});return;}
+    const a=document.createElement("a");a.href=receiptUrl;a.download=f.name;document.body.append(a);a.click();a.remove();
+  }catch(e){if(e.name!=="AbortError")receiptStatus.textContent=e.message;}};
   const metadataFields = ["number", "date", "time", "taxNumber", "serviceDate"];
   const recipientFields = ["recipient", "street", "city"];
   let scannedTillReceipt = false;
@@ -802,6 +855,7 @@ export function setupInvoice({canUse, preparePhoto}) {
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     photoUrl = URL.createObjectURL(image);
     byId("invoiceImage").src = photoUrl;
+    showReceipt(photoUrl);
     byId("invoiceText").textContent = "";
     reference.hidden = false;
     reference.open = false;
@@ -988,6 +1042,7 @@ export function setupInvoice({canUse, preparePhoto}) {
     session++;
     stopCamera();
     originalPhoto = null;
+    resetReceipt();
     openCrop.hidden = true;
     openCrop.disabled = false;
     clearCrop();
