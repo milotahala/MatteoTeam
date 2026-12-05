@@ -28,8 +28,21 @@ export function parseInvoiceMetadata(text) {
   const paid = /\b(?:karten\s*[-.]?\s*zahlung|bar\s*[-.]?\s*zahlung|bereits bezahlt)\b/i.test(clean);
   const tillReceipt = paid || /^\s*(?:tisch|kellner|kasse)\s*[:#]/im.test(clean)
     || (number && /^\s*[\dIl|]+\s*[x×]\s+\S/im.test(clean));
-  const receiptDate = tillReceipt ? readDate(String.raw`^[ \t]*(?=\d{1,2}[ \t]*[./-][ \t]*\d{1,2}[ \t]*[./-][ \t]*\d{2,4}[,.;]?[ \t]+\d{1,2}\s*:\s*\d{2})`) : "";
-  const time = /\b(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\b/.exec(clean)?.[0] || "";
+  // Till receipts often print an unlabeled date and time; OCR may lose punctuation.
+  const dateHeader = clean.split(/\r?\n/).slice(0,30).join("\n");
+  const dateCandidates = [...dateHeader.matchAll(/(?:^|[^\d/])(\d{1,2})[ \t]*[.,/-][ \t]*(\d{1,2})[ \t]*[.,/-][ \t]*(20\d{2}|\d{2})(?![\d/])/gm)].map(m => {
+    const iso = (m[3].length===2?"20"+m[3]:m[3])+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");
+    const d = new Date(iso+"T00:00:00Z");
+    return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10)===iso ? iso : "";
+  }).filter(Boolean);
+  const datedTime = /(?:^|[^\d/])(\d{1,2})[ \t]*[.,/-][ \t]*(\d{1,2})[ \t]*[.,/-][ \t]*(20\d{2}|\d{2})[ \t,.;]*(?:\r?\n[ \t]*)?\d{1,2}[ \t]*[:.][ \t]*\d{2}(?!\d)/m.exec(dateHeader);
+  let pairedDate = "";
+  if(datedTime){
+    const iso=(datedTime[3].length===2?"20"+datedTime[3]:datedTime[3])+"-"+datedTime[2].padStart(2,"0")+"-"+datedTime[1].padStart(2,"0");
+    if(dateCandidates.includes(iso)) pairedDate=iso;
+  }
+  const receiptDate = pairedDate || (tillReceipt && new Set(dateCandidates).size===1 ? dateCandidates[0] : "");
+  const time = /\b(?:[01]?\d|2[0-3])\s*:\s*[0-5]\d(?:\s*:\s*[0-5]\d)?\b/.exec(clean)?.[0]?.replace(/\s/g,"") || "";
   const labeledTax = /\b(?:steue[r]?\s*[-.]?\s*(?:nr\.?|nummer)|st\.?\s*[-.]?\s*nr\.?)\s*[:=]?\s*(\d{2,4}\s*[/|]\s*\d{3,5}\s*[/|]\s*\d{3,6})/i.exec(clean)?.[1];
   const header = clean.split(/^\s*(?:rechn?ung|quittung|beleg)\b/im)[0].split(/\r?\n/).slice(0,12).join("\n");
   const headerTax = /^\s*(\d{2,4}\s*[/|]\s*\d{3,5}\s*[/|]\s*\d{3,6})\s*$/m.exec(header)?.[1];
@@ -226,6 +239,14 @@ export function chooseInvoiceScan(scans) {
     const numbers = [...new Set(scans.map(scan => scan.metadata.number)
       .filter(number => /^\d+$/.test(number) && number.startsWith(metadata.number) && number.length > metadata.number.length))];
     if (numbers.length === 1) metadata.number = numbers[0];
+  }
+  // The dated till header may be recognized in a different OCR pass from the items.
+  if (!metadata.date || !metadata.serviceDate) {
+    const candidates = [...new Set(scans.flatMap(scan => [scan.metadata.date,scan.metadata.serviceDate]).filter(Boolean))];
+    if(candidates.length===1 && (metadata.payment==="paid" || /\b(?:tisch|kellner|kasse)\s*[:#]/i.test(scans.map(scan=>scan.text).join("\n")))){
+      metadata.date ||= candidates[0];
+      metadata.serviceDate ||= candidates[0];
+    }
   }
   return {...best, metadata};
 }
