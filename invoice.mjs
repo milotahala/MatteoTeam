@@ -83,22 +83,28 @@ function normalizeReceiptMoney(line) {
 export function parseInvoice(text) {
   const lines = text.split(/\r?\n/).map(line => normalizeReceiptMoney(line.trim()));
   const taxLine = /^[=~_ .|:-]*(?:([A-Z])[A-Z]?\s*)?(0|7|19)\s*%?\s+([\d.]+,\d{2})\s*€?\s+([\d.]+,\d{2})\s*€?\s+([\d.]+,\d{2})(?:\s*€)?(?:\s+.*)?$/i;
+  const totalLine = /^[~_: .-]*(?:total|gesamtbetrag|endsumme)\s*[:=]*\s*([\d.]+,\d{2})/i;
+  const footerStart = lines.findIndex(line => totalLine.test(line)
+    || /\bnetto\b.*(?:mw\s*st|umsatzsteuer|brutto|total)/i.test(line));
+  const fuzzyTaxLine = /^[=~_ .|:-]*([A-Z])\s*[A-Za-z?%|]+\s+([\d.]+,\d{2})\s*€?\s+([\d.]+,\d{2})\s*€?\s+([\d.]+,\d{2})\s*€?\s*$/i;
   const sourceTaxes = [];
-  for (const line of lines) {
+  for (const [index,line] of lines.entries()) {
     const tax = taxLine.exec(line);
-    if (!tax) continue;
-    const [, code, rate, net, vat, gross] = tax;
-    const [netCents, vatCents, grossCents] = [net, vat, gross].map(value => Math.round(decimal(value) * 100));
-    if (netCents + vatCents === grossCents) {
-      sourceTaxes.push({code:code?.toUpperCase(), rate, net:netCents, vat:vatCents, gross:grossCents});
-    }
+    const fuzzy = !tax && footerStart >= 0 && index > footerStart && fuzzyTaxLine.exec(line);
+    if (!tax && !fuzzy) continue;
+    const [,code,net,vat,gross] = fuzzy || [tax[0],tax[1],tax[3],tax[4],tax[5]];
+    const [netCents, vatCents, grossCents] = [net,vat,gross].map(value => Math.round(decimal(value) * 100));
+    if (netCents + vatCents !== grossCents) continue;
+    const rates = tax ? [tax[2]] : ["0","7","19"].filter(rate =>
+      grossCents > 0 && Math.round(grossCents * 100 / (100 + Number(rate))) === netCents);
+    if (rates.length === 1) sourceTaxes.push({code:code?.toUpperCase(), rate:rates[0], net:netCents, vat:vatCents, gross:grossCents});
   }
   const taxRates = [...new Set(sourceTaxes.map(tax => tax.rate))];
   const rows = [];
   const toCents = value => /^\d+$/.test(value) ? Number(value) : Math.round(decimal(value) * 100);
-  for (const line of lines) {
+  for (const line of footerStart < 0 ? lines : lines.slice(0,footerStart)) {
     if (taxLine.test(line)) continue;
-    const receipt = /^[._| ]*([\dIl|T]+)\s*[x×%]\s*(.+)$/iu.exec(line);
+    const receipt = /^[._| "“”„-]*([\dIl|T]+)\s*[x×%]\s*(.+)$/iu.exec(line);
     const prices = receipt && /(?<![\d.,])([\d.]+,\d{2})\s*[€e¢]?\s+([\d.]+,\d{2})\s*[€e¢]?\s*([A-Z]{1,2}|\d)?\s*$/.exec(receipt[2]);
     const table = /^(\S.*?)\s+(\d+(?:[,.]\d+)?)\s*(?:x|×)?\s+([\d.,]+)\s*€?\s+([\d.,]+)\s*€?$/.exec(line);
     if (!receipt && !table) continue;
@@ -133,7 +139,7 @@ export function parseInvoice(text) {
     });
   }
   const discount = lines.map(line => /\bRabatt\s*[:=]?\s*[-−]?\s*([\d.]+,\d{2})/i.exec(line)?.[1]).find(Boolean);
-  const printedTotal = lines.map(line => /^[~_: .-]*(?:total|gesamtbetrag|endsumme)\s*[:=]*\s*([\d.]+,\d{2})/i.exec(line)?.[1]).find(Boolean);
+  const printedTotal = lines.map(line => totalLine.exec(line)?.[1]).find(Boolean);
   return {rows, discount, printedTotal, sourceTaxes};
 }
 
@@ -636,7 +642,7 @@ export function setupInvoice({canUse, preparePhoto}) {
   let scannedTillReceipt = false;
   let sourceTaxes = [];
   const status = byId("invoiceStatus");
-  const versionLabel=document.createElement("small");versionLabel.textContent="Scanner v36 – OCR + QR";status.before(versionLabel);
+  const versionLabel=document.createElement("small");versionLabel.textContent="Scanner v37 – OCR + QR";status.before(versionLabel);
   const missingMetadata = byId("invoiceMissingMetadata");
   const metadataHomes = [...form.querySelectorAll("[data-invoice-metadata-home]")]
     .map(home => ({home, label:home.firstElementChild, input:form.elements[home.dataset.invoiceMetadataHome]}));
