@@ -182,10 +182,34 @@ export function evaluateInvoiceScan(text) {
   return {text, parsed, metadata, balanced, score};
 }
 
+let qrLibrary;
+async function readLocalReceiptQr(canvas) {
+  try {
+    if (typeof BarcodeDetector !== "undefined") {
+      const codes = await new BarcodeDetector({formats:["qr_code"]}).detect(canvas);
+      if(codes[0]?.rawValue) return codes[0].rawValue;
+    }
+  } catch {}
+  if(!window.jsQR) {
+    qrLibrary ||= new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      script.src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
+      const timer=setTimeout(()=>{script.remove();reject(new Error("QR module timeout"));},8000);
+      script.onload=()=>{clearTimeout(timer);resolve();};
+      script.onerror=()=>{clearTimeout(timer);script.remove();reject(new Error("QR module unavailable"));};
+      document.head.append(script);
+    }).catch(e=>{qrLibrary=null;throw e;});
+    await qrLibrary;
+  }
+  const ctx=canvas.getContext("2d",{willReadFrequently:true});
+  const data=ctx.getImageData(0,0,canvas.width,canvas.height);
+  return window.jsQR(data.data,data.width,data.height,{inversionAttempts:"attemptBoth"})?.data || "";
+}
 async function readInvoiceScan(worker, image, options) {
   const result = await worker.recognize(image, options);
   const closingLine = result.data.lines?.find(line => /vielen dank|auf wiedersehen/i.test(line.text));
-  return {...evaluateInvoiceScan(result.data.text), closingBottom:closingLine?.bbox?.y1};
+  const tableLine=result.data.lines?.find(line=>/\btisch\s*[:#]?\s*\d/i.test(line.text));
+  return {...evaluateInvoiceScan(result.data.text), closingBottom:closingLine?.bbox?.y1, tableBox:tableLine?.bbox};
 }
 
 function completeSinglePrice(scan, scans) {
@@ -607,7 +631,7 @@ export function setupInvoice({canUse, preparePhoto}) {
   let scannedTillReceipt = false;
   let sourceTaxes = [];
   const status = byId("invoiceStatus");
-  const versionLabel=document.createElement("small");versionLabel.textContent="Scanner v32";status.before(versionLabel);
+  const versionLabel=document.createElement("small");versionLabel.textContent="Scanner v33 – OCR + QR";status.before(versionLabel);
   const missingMetadata = byId("invoiceMissingMetadata");
   const metadataHomes = [...form.querySelectorAll("[data-invoice-metadata-home]")]
     .map(home => ({home, label:home.firstElementChild, input:form.elements[home.dataset.invoiceMetadataHome]}));
@@ -985,7 +1009,30 @@ export function setupInvoice({canUse, preparePhoto}) {
       const paper = prepareReceiptPhoto(prepared,0);
       const enhanced = enhanceReceiptPhoto(paper || prepared);
       await worker.setParameters({tessedit_pageseg_mode:"6"});
-      scans.push(await readInvoiceScan(worker, enhanced));
+      // Decode locally. Fiscal transaction IDs are NOT invoice numbers.
+      let qrText="";
+      try {qrText=await readLocalReceiptQr(paper || prepared);} catch {}
+      if(!active()) return;
+      if(qrText && /(?:rechnung|beleg)\s*(?:nr\.?|nummer)\s*[:=]/i.test(qrText)){
+        const qrMeta=parseInvoiceMetadata(qrText);
+        if(qrMeta.number) scans.push({...evaluateInvoiceScan(""),metadata:{number:qrMeta.number},score:-1});
+      }
+      const mainScan=await readInvoiceScan(worker, enhanced);
+      scans.push(mainScan);
+      if(!mainScan.metadata.number && mainScan.tableBox && active()){
+        const box=mainScan.tableBox, src=paper || prepared;
+        const height=Math.max(8,box.y1-box.y0);
+        const top=Math.max(0,Math.floor(box.y0-height*2.5));
+        const bottom=Math.min(src.height,Math.ceil(box.y0+height*.15));
+        if(bottom>top){
+          const line=document.createElement("canvas");
+          line.width=Math.min(2600,src.width*3);line.height=Math.max(1,Math.round((bottom-top)*line.width/src.width));
+          line.getContext("2d").drawImage(src,0,top,src.width,bottom-top,0,0,line.width,line.height);
+          await worker.setParameters({tessedit_pageseg_mode:"7"});
+          const read=await readInvoiceScan(worker,enhanceReceiptPhoto(line));
+          scans.push({...read,score:-1,parsed:{...read.parsed,rows:[]}});
+        }
+      }
       const headerFields = chooseInvoiceScan(scans).metadata;
       if((!headerFields.date || !headerFields.number) && active()){
         // Scan the date band separately, enlarged, without table or QR noise.
@@ -1029,7 +1076,7 @@ export function setupInvoice({canUse, preparePhoto}) {
           scans.push({...rawHeader,score:-1,parsed:{...rawHeader.parsed,rows:[]}});
         }
       }
-      const closingBottom = scans[0].closingBottom;
+      const closingBottom = mainScan.closingBottom;
       const textHeight = Math.ceil(closingBottom + (enhanced?.height || 0) * .012);
       const trimClosing = textHeight > enhanced?.height * .45 && textHeight < enhanced.height * .95;
       const alternatives = trimClosing ? ["text","page"] : paper ? ["paper","page"] : ["page"];
