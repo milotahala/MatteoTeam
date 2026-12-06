@@ -7,9 +7,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="MatteoTeam" />
-  <link rel="manifest" href="./manifest.webmanifest?v=2" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=2" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=2" />
+  <link rel="manifest" href="./manifest.webmanifest?v=3" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=3" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=3" />
   <title>MatteoTeam PRO</title>
   <style>
     :root{
@@ -202,7 +202,7 @@
     #appShell:has(#viewDashboard:not(.hidden)) .sidebar{background:#111e29;border-color:#30404d}
     #appShell:has(#viewDashboard:not(.hidden)) .navBtn.active{background:#74242e;box-shadow:none}
     #appShell:has(#viewDashboard:not(.hidden)) .brand{background:#fff;color:#9b1f2b;border-radius:50%;overflow:hidden}
-    .brand img{width:100%;height:100%;object-fit:cover}
+    .brand img{width:100%;height:100%;object-fit:contain}
     body:has(#viewDashboard:not(.hidden)){background:#101923}
     /* Interior concept 09: clear section headers and layered blue panels. */
     .view.card:not(#viewDashboard){background:#111b30;border-color:#435878;color:#f6f8ff}
@@ -731,7 +731,7 @@
   <div class="app">
     <section id="authScreen" class="authWrap">
       <div class="card hero">
-        <h1>MatteoTeam PRO</h1>
+        <img src="./icons/icon-512.png?v=3" alt="Matteo Team" style="display:block;width:144px;height:144px;object-fit:contain;margin:0 auto 12px;border-radius:12px"><h1>MatteoTeam PRO</h1>
         <p>
           Restaurant Management Dashboard për Weekly Plan, Staff, Inventory, My Hours,
           HACCP, Urlaub Antrag, Bruchliste dhe raporte mujore.
@@ -796,7 +796,7 @@
     <section id="appShell" class="hidden">
       <div class="topbar card">
         <div class="brandWrap">
-          <div class="brand"><img src="./icons/icon-192.png?v=2" alt="Matteo" /></div>
+          <div class="brand"><img src="./icons/icon-192.png?v=3" alt="Matteo" /></div>
           <div>
             <div class="title">MatteoTeam PRO</div>
             <div class="subtitle" id="userInfoTop">...</div>
@@ -2105,14 +2105,14 @@
           if(registration){
             await registration.showNotification(title, {
               body,
-              icon:"./icons/icon-192.png?v=2",
-              badge:"./icons/icon-192.png?v=2",
+              icon:"./icons/icon-192.png?v=3",
+              badge:"./icons/icon-192.png?v=3",
               tag:options.tag || `matteoteam-${Date.now()}`,
               renotify:true,
               data:{url:options.url || "./"}
             });
           }else{
-            new Notification(title,{body,icon:"./icons/icon-192.png?v=2"});
+            new Notification(title,{body,icon:"./icons/icon-192.png?v=3"});
           }
         }catch(err){ console.warn("Lokale Benachrichtigung",err); }
       }
