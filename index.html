@@ -725,6 +725,62 @@
     #weeklyImportPanel .weeklyReference summary,#weeklyImportPanel .weeklyImportHelp summary{cursor:pointer;padding:6px 0}
     #weeklyImportPanel .weeklyScrollHint{font-size:11px;margin-top:10px}
     #weeklyReviewDates{font-size:12px;line-height:1.4;margin:10px 0}
+
+/* Matteo Next Generation — dashboard only */
+body:has(#appShell:not(.hidden) #viewDashboard:not(.hidden)){background:#f2f2f4;color:#171719}
+#appShell:has(#viewDashboard:not(.hidden)) .topbar{background:#f2f2f4;color:#171719;border:0;box-shadow:none;padding:12px 4px;flex-wrap:wrap}
+#appShell:has(#viewDashboard:not(.hidden)) .brand{box-shadow:none;border-radius:50%;background:#fff}
+#appShell:has(#viewDashboard:not(.hidden)) .title{font-size:clamp(20px,4.5vw,27px);font-weight:750;letter-spacing:-.7px}
+.modernTagline,.modernBell{display:none}
+#appShell:has(#viewDashboard:not(.hidden)) .modernTagline{display:block;color:#65656b;font-size:10px;letter-spacing:.07em;margin:2px 0}
+#appShell:has(#viewDashboard:not(.hidden)) .subtitle{color:#65656b}
+#appShell:has(#viewDashboard:not(.hidden)) .topbar .ghost{background:#fff;color:#252529;border:0;box-shadow:none}
+#appShell:has(#viewDashboard:not(.hidden)) .topbar .btnDanger{background:#801d30;color:#fff}
+#appShell:has(#viewDashboard:not(.hidden)) .modernBell:not(.hiddenByModule){display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:0;background:#fff;color:#202024;cursor:pointer}
+.modernBell svg{width:22px;height:22px}
+#appShell:has(#viewDashboard:not(.hidden)) .sidebar{background:#fff;border:0;box-shadow:none;color:#26262a}
+#appShell:has(#viewDashboard:not(.hidden)) .sidebar .navBtn{color:#38383d;background:transparent}
+#appShell:has(#viewDashboard:not(.hidden)) .sidebar .navBtn.active{background:#801d30;color:#fff}
+#viewDashboard{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:transparent;border:0;color:#171719;box-shadow:none;padding:0;min-height:0}
+#viewDashboard .dashboardHead{display:block;background:#801d30;color:white;padding:22px;border-radius:24px;margin:0 0 20px}
+#viewDashboard .dashboardDate{display:block;margin:0 0 16px;color:#edced5;font-size:13px;text-transform:uppercase;letter-spacing:.035em}
+#viewDashboard #dashboardGreeting{background:none;color:#fff;font-size:clamp(23px,6vw,32px);line-height:1.15;font-weight:750;letter-spacing:-.6px;margin:0 0 14px;padding:0;border:0}
+#viewDashboard .sectionSub{color:#f0d7dc;font-size:15px;margin:0}
+.modernMetrics{display:flex;gap:14px;border-top:1px solid #aa5a69;margin-top:22px;padding-top:20px}
+.modernMetrics>div{flex:1;min-width:0;display:grid;gap:5px}
+.modernMetrics svg{width:22px;height:22px;color:#efcbd4}
+.modernMetrics strong{font-size:clamp(24px,6vw,36px);font-weight:700;line-height:1.2;color:#fff;font-variant-numeric:tabular-nums}
+.modernMetrics span{font-size:clamp(11px,3vw,14px);color:#f0d7dc;overflow-wrap:anywhere}
+.modernSectionHead{display:flex;justify-content:space-between;align-items:center;margin:20px 0 12px}
+.modernSectionHead h3{margin:0;color:#171719;font-size:21px;font-weight:750;letter-spacing:-.4px}
+.modernSectionHead>span{font-size:13px;color:#65656b}
+.modernClock{background:#fff;border-radius:22px;padding:16px;box-shadow:0 2px 12px #24242a08}
+.modernClockRow{display:flex;align-items:center;gap:12px;min-width:0}
+.modernClockIcon{display:grid;place-items:center;background:#e2f2e9;color:#27865c;width:50px;height:50px;border-radius:50%;flex:none}
+.modernClockIcon svg{width:27px;height:27px}
+.modernClockText{display:grid;gap:2px;min-width:0;flex:1}
+.modernClockText>span{font-size:13px;color:#66666c}
+.modernClockText>strong{font-size:clamp(22px,6vw,32px);color:#171719;font-variant-numeric:tabular-nums;letter-spacing:-.6px}
+.modernClockStatus{background:#f0f0f2;color:#55555b;border-radius:12px;padding:8px;font-size:12px;white-space:nowrap}
+.modernClockStatus.active{background:#e2f2e9;color:#217650}
+#modernClockAction{width:100%;margin-top:16px;padding:13px;border:0;border-radius:14px;color:#fff;background:#801d30;font-size:16px;font-weight:650;cursor:pointer}
+#modernClockAction:disabled{opacity:.55;cursor:not-allowed}
+#viewDashboard .dashboardApps{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#viewDashboard .dashboardApp{--tile:#f9e9ee;--ink:#801d30;background:#fff;color:#171719;border-radius:20px;box-shadow:0 2px 10px #24242a08;min-height:108px;padding:14px 5px;font-size:14px;font-weight:650;gap:10px;overflow-wrap:anywhere}
+#viewDashboard .dashboardApp:hover,#viewDashboard .dashboardApp:focus-visible{outline:2px solid #801d30;outline-offset:2px;filter:none}
+#viewDashboard .dashboardAppIcon{background:var(--tile);color:var(--ink);width:48px;height:48px;flex-basis:48px;border-radius:16px}
+#viewDashboard .dashboardAppIcon svg{width:27px;height:27px;stroke-width:1.9}
+#viewDashboard .dashboardApp[data-dashboard-view="viewWeekly"],#viewDashboard .dashboardApp[data-dashboard-view="viewAnnouncements"]{--tile:#e9edff;--ink:#5265c8}
+#viewDashboard .dashboardApp[data-dashboard-view="viewTimeClock"],#viewDashboard .dashboardApp[data-dashboard-view="viewUrlaub"]{--tile:#e3f3ea;--ink:#27865c}
+#viewDashboard .dashboardApp[data-dashboard-view="viewInventory"],#viewDashboard .dashboardApp[data-dashboard-view="viewBruch"]{--tile:#fff0de;--ink:#9c611c}
+#viewDashboard .dashboardApp[data-dashboard-view="viewSupplierOrders"],#viewDashboard .dashboardApp[data-dashboard-view="viewTasks"],#viewDashboard .dashboardApp[data-dashboard-view="viewOrders"]{--tile:#e3f1fa;--ink:#307caa}
+#viewDashboard .dashboardApp[data-dashboard-view="viewInvoice"],#viewDashboard .dashboardApp[data-dashboard-view="viewStaff"],#viewDashboard .dashboardApp[data-dashboard-view="viewRecipes"]{--tile:#eee7f8;--ink:#7951a8}
+#viewDashboard #pushNotificationControls{background:#fff!important;border-color:#dedee3!important;color:#252529;margin:0 0 12px!important}
+#viewDashboard #pushNotificationControls .muted{color:#66666c}
+@media(min-width:1000px){#viewDashboard .dashboardApps{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:800px){#appShell:has(#viewDashboard:not(.hidden)) .sidebar{display:none}#appShell:has(#viewDashboard:not(.hidden)) .topbar>.row{margin-left:auto;flex-wrap:wrap}#viewDashboard .dashboardHead{padding:18px}#viewDashboard .dashboardApps{gap:9px}#viewDashboard .dashboardApp{font-size:12px;min-height:105px}}
+@media(prefers-reduced-motion:reduce){#viewDashboard .dashboardApp{transition:none}}
+
 </style>
 </head>
 <body>
@@ -798,13 +854,13 @@
         <div class="brandWrap">
           <div class="brand"><img src="./icons/icon-192.png?v=3" alt="Matteo" /></div>
           <div>
-            <div class="title">MatteoTeam PRO</div>
+            <div class="title">Matteo Team</div><div class="modernTagline">MANAGEMENT SYSTEM</div>
             <div class="subtitle" id="userInfoTop">...</div>
           </div>
         </div>
 
         <div class="row">
-          <button id="btnPrint" class="ghost noPrint" type="button">Print</button>
+          <button class="modernBell noPrint" data-dashboard-view="viewAnnouncements" type="button" aria-label="Mitteilungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg></button><button id="btnPrint" class="ghost noPrint" type="button">Print</button>
           <button id="btnChangePassword" class="ghost noPrint" type="button" title="Passwort ändern"><i data-lucide="key-round" aria-hidden="true"></i><span>Passwort</span></button>
           <button id="btnLogout" class="btnDanger noPrint" type="button">Logout</button>
         </div>
@@ -838,12 +894,21 @@
         <main class="content">
           <section id="viewDashboard" class="view card">
             <div class="dashboardHead">
-              <div>
-                <h2 id="dashboardGreeting" class="sectionTitle">Guten Tag</h2>
-                <div class="sectionSub" style="margin-bottom:0">Wähle einen Bereich.</div>
-              </div>
               <div id="dashboardDate" class="dashboardDate"></div>
+              <h2 id="dashboardGreeting" class="sectionTitle">Hallo!</h2>
+              <div class="sectionSub">Dein Restaurant. Alles im Griff.</div>
+              <div class="modernMetrics">
+                <div class="adminOnly"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6M17 13a5 5 0 0 1 4 5v2"/></svg><strong id="modernActive">–</strong><span>Aktiv</span></div>
+                <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M8 13l3 3 5-6"/></svg><strong id="modernHaccp">–</strong><span>HACCP</span></div>
+                <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="14" rx="3"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg><strong id="modernOrders">–</strong><span>Bestellungen</span></div>
+              </div>
             </div>
+            <div class="modernSectionHead"><h3>Zeiterfassung</h3><span>Heute</span></div>
+            <div class="modernClock">
+              <div class="modernClockRow"><span class="modernClockIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div class="modernClockText"><span>Arbeitszeit</span><strong id="modernClockTime">--:--:--</strong></div><span id="modernClockStatus" class="modernClockStatus">–</span></div>
+              <button id="modernClockAction" type="button" disabled>Stempeluhr öffnen</button>
+            </div>
+            <div class="modernSectionHead"><h3>Workspace</h3></div>
             <div class="dashboardApps">
               <button class="dashboardApp" data-dashboard-view="viewWeekly" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg></span><span>Wochenplan</span></button>
               <button class="dashboardApp" data-dashboard-view="viewStaff" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>Mitarbeiter</span></button>
@@ -5345,6 +5410,7 @@ bruchCache.sort((a, b) => {
       const selectedSections = new Map([...$("customerOrderList").querySelectorAll("[data-customer-section]")].map(select=>[select.dataset.customerSection,select.value]));
       const pending = customerOrderCache.filter(order => order.status === "pending" && canHandleCustomerOrder(order) && (order.source !== "service-qr" || customerOrderAgeSeconds(order) < 600));
       const overdue = pending.filter(customerOrderIsOverdue);
+      $("modernOrders").textContent = String(pending.length);
       renderTables();
       const customerOrderBox = $("customerOrderBox");
       if(customerOrderBox){
@@ -6799,6 +6865,14 @@ bruchCache.sort((a, b) => {
       $("btnClockReturn").disabled = unavailable || !openSession || !awayPeriod;
       const grossMinutes = timeClockMinutes();
       const breakMinutes = automaticBreakMinutes(grossMinutes);
+      const ownClockLoaded = timeClockRecord.userId === currentUser?.uid && timeClockRecord.date === localDateKey();
+      const grossSeconds = sessions.reduce((sum,session)=>{if(!session.in)return sum;const start=Date.parse(session.in),end=session.out?Date.parse(session.out):Date.now();return sum+(Number.isFinite(end-start)?Math.max(0,Math.floor((end-start)/1000)):0);},0);
+      const netSeconds=Math.max(0,grossSeconds-breakMinutes*60);
+      $("modernClockTime").textContent=ownClockLoaded?[Math.floor(netSeconds/3600),Math.floor(netSeconds/60)%60,netSeconds%60].map(n=>String(n).padStart(2,"0")).join(":"):"--:--:--";
+      $("modernClockStatus").textContent=ownClockLoaded?(awayPeriod?"Kurz raus":openSession?"● Aktiv":"Nicht aktiv"):"–";
+      $("modernClockStatus").classList.toggle("active",Boolean(ownClockLoaded&&openSession&&!awayPeriod));
+      $("modernClockAction").textContent=ownClockLoaded?(openSession?"Ausstempeln":"Einstempeln"):"Stempeluhr öffnen";
+      $("modernClockAction").disabled=!ownClockLoaded||!canAccessModule("viewTimeClock")||(openSession?$("btnClockOut").disabled:$("btnClockIn").disabled);
       $("timeClockTotal").textContent = formatMinutes(Math.max(0, grossMinutes - breakMinutes));
       $("timeClockBreak").textContent = `${breakMinutes} Min.`;
       $("timeClockHistory").innerHTML = sessions.length ? sessions.map((session, index) => `
@@ -7062,6 +7136,7 @@ bruchCache.sort((a, b) => {
         }
       });
       const active = [...activeByUser.values()].sort((a,b) => safe(a.userName).localeCompare(safe(b.userName)));
+      $("modernActive").textContent = String(active.length);
       const overdue = active.filter(row => elapsedMinutes(openAwayPeriod(row.session)?.startedAt) >= 10);
       const outside = active.filter(row => row.geofenceAlert?.active);
       const importantCount = overdue.length + outside.length;
@@ -7349,6 +7424,7 @@ bruchCache.sort((a, b) => {
       const relevant=haccpAllowedSections();
       const missingRelevant=relevant.filter(key=>!sectionState[key]).length;
       const missingTotal=3-totalDone;
+      $("modernHaccp").textContent = isAdmin() ? `${Math.round(totalDone/3*100)}%` : (relevant.length ? `${Math.round((relevant.length-missingRelevant)/relevant.length*100)}%` : "–");
       const badgeCount=isAdmin()?missingTotal:missingRelevant;
       [$("haccpNavBadge"),$("haccpDashboardBadge")].forEach(badge=>{
         badge.textContent=badge.id==="haccpDashboardBadge"?`${badgeCount} Offen`:String(badgeCount);
@@ -7377,11 +7453,12 @@ bruchCache.sort((a, b) => {
 
     async function bootstrapApp(){
       $("userInfoTop").textContent = `${currentProfile.name} · ${roleLabel(currentProfile.role)} · ${currentProfile.department || "-"}`;
+      ["modernActive","modernHaccp","modernOrders"].forEach(id=>$(id).textContent="–");
       const hour = new Date().getHours();
       const greeting = hour < 11 ? "Guten Morgen" : hour < 18 ? "Guten Tag" : "Guten Abend";
-      $("dashboardGreeting").textContent = `${greeting}, ${currentProfile.name || "Team"}`;
+      $("dashboardGreeting").textContent = `Hallo, ${currentProfile.name || "Team"} 👋`;
       $("dashboardDate").textContent = new Intl.DateTimeFormat("de-DE", {
-        weekday:"long", day:"2-digit", month:"2-digit", year:"numeric"
+        weekday:"long", day:"2-digit", month:"long"
       }).format(new Date());
       renderAdminVisibility();
       preparePushMessaging();
@@ -7916,6 +7993,7 @@ bruchCache.sort((a, b) => {
     });
     $("btnClockIn").addEventListener("click", clockIn);
     $("btnClockOut").addEventListener("click", clockOut);
+    $("modernClockAction").addEventListener("click",()=>{if(!canAccessModule("viewTimeClock"))return;openView("viewTimeClock");const button=hasOpenTimeClockSession()?$("btnClockOut"):$("btnClockIn");if(!button.disabled)button.click();});
     $("btnClockAway").addEventListener("click", clockAway);
     $("btnClockReturn").addEventListener("click", clockReturn);
     $("btnSetWorkplace").addEventListener("click", setWorkplaceHere);
