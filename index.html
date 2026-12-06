@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="MatteoTeam" />
   <link rel="manifest" href="./manifest.webmanifest?v=3" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=3" />
+  <link rel="icon" type="image/svg+xml" href="./icons/classic-matteo.svg?v=6" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=3" />
   <title>MatteoTeam PRO</title>
   <style>
@@ -865,13 +865,15 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
 
 /* Hide setup panel; notifications initialize automatically. */
 #pushNotificationControls{display:none!important}
+
+#appShell .brand,#appShell:has(#viewDashboard:not(.hidden)) .brand{background:#801d32;border-radius:22%;box-shadow:none;overflow:hidden}
 </style>
 </head>
 <body>
   <div class="app">
     <section id="authScreen" class="authWrap">
       <div class="card hero">
-        <img src="./icons/icon-512.png?v=3" alt="Matteo Team" style="display:block;width:144px;height:144px;object-fit:contain;margin:0 auto 12px;border-radius:12px"><h1>MatteoTeam PRO</h1>
+        <img src="./icons/classic-matteo.svg?v=6" alt="Matteo Team" style="display:block;width:144px;height:144px;object-fit:contain;margin:0 auto 12px;border-radius:12px"><h1>MatteoTeam PRO</h1>
         <p>
           Restaurant Management Dashboard për Weekly Plan, Staff, Inventory, My Hours,
           HACCP, Urlaub Antrag, Bruchliste dhe raporte mujore.
@@ -936,7 +938,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
     <section id="appShell" class="hidden">
       <div class="topbar card">
         <div class="brandWrap">
-          <div class="brand"><img src="./icons/icon-192.png?v=3" alt="Matteo" /></div>
+          <div class="brand"><img src="./icons/classic-matteo.svg?v=6" alt="Matteo" /></div>
           <div>
             <div class="title">Matteo Team</div><div class="modernTagline">MANAGEMENT SYSTEM</div>
             <div class="subtitle" id="userInfoTop">...</div>
