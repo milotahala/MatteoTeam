@@ -862,6 +862,9 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
 #viewDashboard #modernClockAction{width:auto;margin:0;min-height:44px;padding:8px 10px;font-size:12px;border-radius:8px;white-space:nowrap}
 @media(max-width:340px){#viewDashboard .modernClock{grid-template-columns:1fr}#viewDashboard #modernClockAction{width:100%}}
 }
+
+/* Hide setup panel; notifications initialize automatically. */
+#pushNotificationControls{display:none!important}
 </style>
 </head>
 <body>
@@ -2139,7 +2142,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       if(dashboardApps){
         dashboardApps.insertAdjacentElement("beforebegin", controls);
       }
-      controls.classList.remove("hidden");
+      controls.classList.add("hidden");
       try{
         if(!(await isMessagingSupported()) || !("serviceWorker" in navigator)){
           $("pushNotificationStatus").textContent = "Dieses Gerät unterstützt Web-Push nicht.";
@@ -2169,6 +2172,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
           navigator.vibrate?.([250,120,250]);
         }catch(err){ console.warn("Alarmton", err); }
         });
+        if(permission === "granted") await enablePushNotifications(true);
       }catch(err){
         console.warn("Push messaging is unavailable", err);
         controls.classList.add("hidden");
@@ -2177,11 +2181,12 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       }
     }
 
-    async function enablePushNotifications(){
+    async function enablePushNotifications(silent=false){
       try{
         $("btnEnablePushNotifications").disabled = true;
         if(!messaging || !messagingRegistration) await preparePushMessaging();
-        const permission = await Notification.requestPermission();
+        if(!messaging || !messagingRegistration || !currentUser || !currentProfile || !("Notification" in window)) return;
+        const permission = Notification.permission === "granted" ? "granted" : silent ? Notification.permission : await Notification.requestPermission();
         if(permission !== "granted") throw new Error("Benachrichtigungen wurden nicht erlaubt.");
         const token = await getToken(messaging, {vapidKey:WEB_PUSH_VAPID_KEY, serviceWorkerRegistration:messagingRegistration});
         if(!token) throw new Error("Für dieses Gerät konnte kein Push-Token erstellt werden.");
@@ -2192,12 +2197,14 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
         }, {merge:true});
         $("pushNotificationStatus").textContent = "Push registriert. Mitteilungen außerhalb der App benötigen Serveraktivierung.";
         $("btnEnablePushNotifications").textContent = "Aktiv";
-        notifyTeamEvent("MatteoTeam", "Benachrichtigungen und Ton sind aktiviert.", {force:true});
-        showMsg("Benachrichtigungen wurden aktiviert.");
+        if(!silent){
+          notifyTeamEvent("MatteoTeam", "Benachrichtigungen und Ton sind aktiviert.", {force:true});
+          showMsg("Benachrichtigungen wurden aktiviert.");
+        }
       }catch(err){
         console.error("Push activation", err);
         $("pushNotificationStatus").textContent = err.message;
-        showMsg(err.message);
+        if(!silent) showMsg(err.message);
       }finally{
         $("btnEnablePushNotifications").disabled = false;
       }
@@ -2245,7 +2252,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
     async function notifyTeamEvent(title, body, options={}){
       if(!currentUser && !options.force) return;
       playNotificationTone();
-      if(Notification.permission === "granted"){
+      if("Notification" in window && Notification.permission === "granted"){
         try{
           const registration = messagingRegistration || await navigator.serviceWorker?.getRegistration();
           if(registration){
@@ -2279,7 +2286,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
         navigator.vibrate?.([350,150,350,150,350]);
       }catch(err){ console.warn("Alarmton", err); }
       try{
-        if(Notification.permission === "granted"){
+        if("Notification" in window && Notification.permission === "granted"){
           const registration = messagingRegistration || await navigator.serviceWorker?.getRegistration();
           await registration?.showNotification(title, {body, icon:"./icons/icon-192.png", tag:`matteo-geofence-${Date.now()}`});
         }
@@ -8088,7 +8095,13 @@ bruchCache.sort((a, b) => {
     $("btnAddAdminTimeClock").addEventListener("click", () => saveAdminClockTimes());
     $("timeClockAdminStaff").addEventListener("change", renderAdminTimeClockMonth);
     $("timeClockAdminMonth").addEventListener("change", renderAdminTimeClockMonth);
-    $("btnEnablePushNotifications").addEventListener("click", enablePushNotifications);
+    $("btnEnablePushNotifications").addEventListener("click", () => enablePushNotifications());
+    let pushPermissionPrompted = false;
+    document.addEventListener("click", () => {
+      if(pushPermissionPrompted || !currentUser || !messaging || !messagingRegistration || !("Notification" in window) || Notification.permission !== "default") return;
+      pushPermissionPrompted = true;
+      void enablePushNotifications();
+    });
     $("btnTestNotificationTone").addEventListener("click", testNotificationTone);
     $("activeTimeClockList").addEventListener("click", event => {
       const button = event.target.closest("[data-force-clock-out-user]");
