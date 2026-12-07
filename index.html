@@ -972,6 +972,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
           <button class="navBtn" data-view="viewInventory" type="button"><i data-lucide="package" aria-hidden="true"></i><span>Inventar</span></button>
           <button class="navBtn" data-view="viewSupplierOrders" type="button"><i data-lucide="shopping-cart" aria-hidden="true"></i><span>Bestellliste</span></button>
           <button class="navBtn" data-view="viewTimeClock" type="button"><i data-lucide="timer" aria-hidden="true"></i><span>Stempeluhr <span id="timeClockAlertBadge" class="urgentBadge hidden">0</span></span></button>
+          <button class="navBtn" data-view="viewMyHours" type="button"><i data-lucide="clock" aria-hidden="true"></i><span>Meine Stunden</span></button>
           <button class="navBtn" data-view="viewAnnouncements" type="button"><i data-lucide="bell" aria-hidden="true"></i><span>Mitteilungen</span></button>
           <button class="navBtn" data-view="viewTasks" type="button"><i data-lucide="list-checks" aria-hidden="true"></i><span>Aufgaben <span id="taskNavBadge" class="urgentBadge hidden">0</span></span></button>
           <button class="navBtn" data-view="viewDailyClosing" type="button"><i data-lucide="clipboard-check" aria-hidden="true"></i><span>Tagesabschluss</span></button>
@@ -1012,6 +1013,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
               <button class="dashboardApp" data-dashboard-view="viewInventory" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="m12 2 9 5-9 5-9-5 9-5ZM3 7v10l9 5 9-5V7M12 12v10"/></svg></span><span>Inventar</span></button>
               <button class="dashboardApp" data-dashboard-view="viewSupplierOrders" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.5 14h13l2-10H6"/></svg></span><span>Bestellliste</span></button>
               <button class="dashboardApp" data-dashboard-view="viewTimeClock" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="13" r="9"/><path d="M12 8v5l3 2M9 2h6"/></svg></span><span>Stempeluhr <span id="timeClockDashboardBadge" class="urgentBadge hidden">0 Wichtig</span></span></button>
+              <button class="dashboardApp" data-dashboard-view="viewMyHours" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Meine Stunden</span></button>
               <button class="dashboardApp" data-dashboard-view="viewAnnouncements" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg></span><span>Mitteilungen <span id="announcementUnreadBadge" class="noticeBadge hidden">0</span></span></button>
               <button class="dashboardApp" data-dashboard-view="viewTasks" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="m3 6 2 2 3-3M12 7h9M3 13l2 2 3-3M12 14h9M3 20l2 2 3-3M12 21h9"/></svg></span><span>Aufgaben <span id="taskDashboardBadge" class="urgentBadge hidden">0 Offen</span></span></button>
               <button class="dashboardApp" data-dashboard-view="viewDailyClosing" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="4" width="16" height="18" rx="2"/><path d="M9 4V2h6v2M8 14l3 3 5-6"/></svg></span><span>Tagesabschluss</span></button>
@@ -1600,22 +1602,22 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
             </div>
           </section>
                     <section id="viewMyHours" class="view card hidden">
-            <h2 class="sectionTitle">My Hours</h2>
-            <div class="sectionSub">Llogaritje nga Weekly Plan. Pause -30 min nëse shift ≥ 4h. Night bonus pas 00:00.</div>
+            <h2 class="sectionTitle">Meine Stunden</h2>
+            <div class="sectionSub">Geplante Arbeitsstunden laut Wochenplan. 30 Minuten Pause ab 4 Stunden. Nachtzuschlag ab 00:00 Uhr.</div>
 
             <div class="grid2">
               <div class="item">
                 <div class="field">
-                  <label class="label">Week Start</label>
+                  <label class="label">Wochenbeginn</label>
                   <input id="hoursWeekPicker" class="input" type="date" />
                 </div>
                 <div class="field adminOnly">
-                  <label class="label">Worker</label>
+                  <label class="label">Mitarbeiter</label>
                   <select id="hoursStaffSelect" class="select"></select>
                 </div>
                 <div class="row">
-                  <button id="btnLoadHours" class="btn" type="button">Load Hours</button>
-                  <button id="btnShareWhatsApp" class="btnWarn" type="button">Share WhatsApp</button>
+                  <button id="btnLoadHours" class="btn" type="button">Stunden laden</button>
+                  <button id="btnShareWhatsApp" class="btnWarn" type="button">Per WhatsApp teilen</button>
                 </div>
               </div>
 
@@ -2592,7 +2594,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
 
     // Temporary staff module allowlist; all remaining modules are owner-only.
     const STAFF_MODULE_VIEWS = new Set([
-      "viewDashboard", "viewWeekly", "viewInventory", "viewTimeClock",
+      "viewDashboard", "viewWeekly", "viewInventory", "viewTimeClock", "viewMyHours",
       "viewAnnouncements", "viewTasks", "viewDailyClosing", "viewSickLeave",
       "viewHaccp", "viewOrders", "viewRestaurantMenu", "viewToGoMenu",
       "viewUrlaub", "viewBruch", "viewRecipes"
