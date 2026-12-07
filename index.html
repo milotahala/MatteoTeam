@@ -1454,6 +1454,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
                 <div class="row">
                   <button id="btnSaveStaff" class="btn" type="button">Save Staff</button>
                   <button id="btnClearStaff" class="ghost" type="button">Clear</button>
+                  <button id="btnResetStaffPassword" class="ghost hidden" type="button">🔑 Passwort zurücksetzen</button>
                 </div>
               </div>
 
@@ -2037,7 +2038,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
     import {DEPARTMENTS, normalizeName, shiftIntervals, shiftTotals, expandStart, combineSectorDays, personDays, parsePhotoWords, preparePhoto} from './weekly-plan.mjs';
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
     import {
-      getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updatePassword
+      getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updatePassword, sendPasswordResetEmail
     } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
     import {
       getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, deleteDoc, updateDoc, serverTimestamp, query, where, arrayUnion, onSnapshot, runTransaction, writeBatch
@@ -3182,6 +3183,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       openView("viewStaff");
       $("staffFormTitle").textContent = "Edit Staff: " + (s.name || s.email || "");
       $("btnSaveStaff").textContent = "Save Changes";
+      $("btnResetStaffPassword").classList.toggle("hidden", !isSuperAdmin() || !s.email || s.role === "superadmin" || s.id === currentUser.uid);
       $("staffFormTitle").scrollIntoView({behavior:"smooth", block:"start"});
     };
 
@@ -3270,7 +3272,24 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       }
     }
 
+    async function resetStaffPassword(){
+      if(!isSuperAdmin() || !auth.currentUser) return showMsg("Nur SuperAdmin.");
+      const staff = staffCache.find(s => s.id === $("staffEditId").value);
+      if(!staff?.email || staff.role === "superadmin" || staff.id === auth.currentUser.uid) return;
+      if(!confirm("Passwort-Link an " + staff.email + " senden?")) return;
+      const btn = $("btnResetStaffPassword");
+      btn.disabled = true;
+      try {
+        await sendPasswordResetEmail(auth, staff.email.trim());
+        showMsg("Passwort-Link angefordert. Bitte Posteingang und Spam prüfen.");
+      } catch(err) {
+        console.error(err);
+        showMsg("Passwort-Link konnte nicht gesendet werden: " + err.message);
+      } finally { btn.disabled = false; }
+    }
+
     function clearStaffForm(){
+      $("btnResetStaffPassword").classList.add("hidden");
       $("staffEditId").value = "";
       $("staffFormTitle").textContent = "Add Staff";
       $("btnSaveStaff").textContent = "Save Staff";
@@ -7708,6 +7727,7 @@ bruchCache.sort((a, b) => {
 
     $("btnSaveStaff").addEventListener("click", saveStaff);
     $("btnClearStaff").addEventListener("click", clearStaffForm);
+    $("btnResetStaffPassword").addEventListener("click", resetStaffPassword);
 
     $("btnSaveInventory").addEventListener("click", saveInventory);
     $("btnImportArascoInventory").addEventListener("click", importArascoInventory);
