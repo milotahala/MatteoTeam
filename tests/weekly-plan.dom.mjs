@@ -34,22 +34,25 @@ try{
  const REVIEW_FIXTURE=${JSON.stringify(REVIEW_FIXTURE)};
  ${helpers}
  ${weekly}
- window.weeklyTest={loadWeekly,importWeeklyPhoto,showWeeklyReview,applyWeeklyReview,saveWeekly,linkWeeklyPerson,renderWeeklyTable,parsePhotoWords,provided:REVIEW_FIXTURE,records,messages,
- setAdmin:v=>{admin=v},setStaff:v=>{staffCache=v},state:()=>({planningPeople,weeklyPeople,weeklyDirty,weeklyLoadedStart}),personDays,
+ window.weeklyTest={loadWeekly,addWeeklyPerson,saveWeekly,linkWeeklyPerson,renderWeeklyTable,parsePhotoWords,provided:REVIEW_FIXTURE,records,messages,
+ setAdmin:v=>{admin=v},setStaff:v=>{staffCache=v},state:()=>({planningPeople,weeklyPeople,weeklyDirty,weeklyLoadedStart}),personDays,expandStart,
  edit:(name,dept,day,value)=>{const p=weeklyPeople.find(p=>p.name===name);const input=[...document.querySelectorAll('#weekBody input')].find(i=>i.dataset.row===p.id+'::'+dept&&i.dataset.day===String(day));input.value=value;input.dispatchEvent(new Event('input'));}};
  })();`});
  await page.evaluate(async()=>{
    document.getElementById('weekPicker').value='2026-10-19';await weeklyTest.loadWeekly();
-   await weeklyTest.importWeeklyPhoto({name:'private-plan.json',type:'application/json',size:3000,text:async()=>JSON.stringify({format:'matteoteam-plan-v1',weekStart:'2026-10-19',rows:weeklyTest.provided})});
-   document.getElementById('weeklyReviewed').checked=true;weeklyTest.applyWeeklyReview();
+   for(const row of weeklyTest.provided){
+     document.getElementById('weeklyNewName').value=row.name;
+     document.getElementById('weeklyNewDepartment').value=row.department;
+     weeklyTest.addWeeklyPerson();
+     row.days.map(weeklyTest.expandStart).forEach((value,i)=>{
+       if(value)weeklyTest.edit(row.name,row.department,i,value==='12'?'12-17':value);
+     });
+   }
  });
- assert.match(await page.evaluate(()=>weeklyTest.messages.at(-1)),/Ungültige Schicht: 12/);
- assert.equal(await page.evaluate(()=>weeklyTest.state().planningPeople.length),0,'failed review must roll back roster');
- await page.locator('#weeklyReviewBody input[data-import-day]').evaluateAll(inputs=>inputs.forEach(i=>{if(i.value==='12')i.value='12-17'}));
- await page.evaluate(()=>weeklyTest.applyWeeklyReview());
+ assert.equal(await page.locator('#weeklyPhotoFile').count(),0);
  assert.equal(await page.evaluate(()=>weeklyTest.state().weeklyPeople.length),16);
  assert.equal(await page.locator('#weekBody input').count(),18*7);
- assert.equal(await page.evaluate(()=>weeklyTest.records.size),0,'review is not a database write');
+ assert.equal(await page.evaluate(()=>weeklyTest.records.size),0,'manual draft is not a database write');
  await page.evaluate(async()=>{weeklyTest.records.set('timeClock/real',{out:'23:30'});await weeklyTest.saveWeekly()});
  assert.equal(await page.evaluate(()=>Object.keys(weeklyTest.records.get('weeklyPlans/2026-10-19').entries).length),16);
  assert.deepEqual(await page.evaluate(()=>weeklyTest.records.get('timeClock/real')),{out:'23:30'});
@@ -86,5 +89,5 @@ try{
  assert.equal(await page.locator('#weekBody input:not([readonly])').count(),0);
  assert.equal(await page.locator('#weeklyTools').evaluate(e=>e.classList.contains('hidden')),true);
  await page.evaluate(()=>{weeklyTest.setAdmin(true);weeklyTest.renderWeeklyTable()});
- console.log('PASS: review rollback, 16 identities/18 sectors, atomic save, account linking/history, sick-leave override, concurrent edits, separate actuals, staff read-only.');
+ console.log('PASS: direct planning without import, 16 identities/18 sectors, atomic save, account linking/history, sick-leave override, concurrent edits, separate actuals, staff read-only.');
 }finally{dom?.window.close()}
