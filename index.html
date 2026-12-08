@@ -2011,7 +2011,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script type="module">
     import {setupInvoice} from "./invoice.mjs?v=38";
-    import {DEPARTMENTS, normalizeName, shiftIntervals, shiftTotals, combineSectorDays, personDays} from './weekly-plan.mjs';
+    import {DEPARTMENTS, normalizeName, shiftIntervals, shiftTotals, combineSectorDays, personDays, preparePhoto} from './weekly-plan.mjs';
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
     import {
       getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updatePassword, sendPasswordResetEmail
