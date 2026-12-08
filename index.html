@@ -713,7 +713,13 @@
   #viewWeekly .weekTable thead th{background:#f6f2f3;color:#382e33}
   #viewWeekly .weekTable .departmentRow th{background:#f5e8ec;color:#6d2039;text-align:left;padding:9px 12px}
   #viewWeekly .weekTable .staffNameCell{background:#fff;color:#252124}
-  #viewWeekly .weekTable input[data-day]{min-height:38px;border-radius:7px}
+  #viewWeekly .weekTable tbody td:not(:first-child){background:#f7f8fb}
+  #viewWeekly .weekTable input[data-day]{min-height:38px;border-radius:7px;background:#fff;color:#172135;border-color:#aab8ca;font-weight:650;font-variant-numeric:tabular-nums;opacity:1}
+  #viewWeekly .weekTable input[data-day]::placeholder{color:#536174;opacity:1}
+  #viewWeekly .weekTable input[data-day].shiftWork{background:#e8f1ff;color:#113668;border-color:#7296c9}
+  #viewWeekly .weekTable input[data-day].shiftFree{background:#e6f5eb;color:#174b2d;border-color:#639b76}
+  #viewWeekly .weekTable input[data-day].shiftVacation{background:#fff0d6;color:#633b06;border-color:#a47429}
+  #viewWeekly .weekTable input[data-day].shiftSick,#viewWeekly .weekTable input[data-day].shiftInvalid{background:#ffe9e8;color:#791f23;border-color:#b54c51}
   #viewWeekly .weekTable input[data-day]:read-only:not(:hover){border-color:transparent}
   #viewWeekly .weekTable input[data-day]:focus-visible{outline:2px solid #952f4d;outline-offset:1px}
 }
