@@ -1169,6 +1169,14 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
             </div>
 
             <div id="weeklyStatus" class="sectionSub" role="status" style="margin:12px 0"></div>
+            <div id="weeklySundayCopy" class="hidden noPrint" style="margin:12px 0;padding:12px;border:1px solid #a48b91;border-radius:12px">
+              <strong>Wochenplan für nächste Woche übernehmen?</strong>
+              <p class="tiny muted">Schichten und Frei werden übernommen. Krank und Urlaub nicht. Ein bereits gespeicherter Plan bleibt unverändert.</p>
+              <div class="row">
+                <button id="weeklyCopyUnchanged" class="btn" type="button">Plan übernehmen</button>
+                <button id="weeklyCopyEdit" class="ghost" type="button">Übernehmen und bearbeiten</button>
+              </div>
+            </div>
             <div id="weeklyTools" class="adminOnly noPrint" style="margin:12px 0">
               <details style="margin-top:12px"><summary>Mitarbeiter ohne Konto / weiteren Bereich hinzufügen</summary>
                 <div class="row" style="margin-top:10px"><input id="weeklyNewName" class="input" placeholder="Name" aria-label="Mitarbeitername" style="max-width:220px"/><select id="weeklyNewDepartment" class="input" aria-label="Bereich" style="max-width:170px"><option>Pizza</option><option>Kasse</option><option>Service</option><option>Küche</option></select><button id="weeklyAddPerson" class="ghost" type="button">Hinzufügen</button></div>
@@ -4156,7 +4164,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
             const useSectors = data.sectorEntries && snapshotDay === legacy;
             input.value = useSectors ? sector || '' : (department === person.departments[0] ? legacy : '');
             styleWeekInput(input);
-            input.addEventListener('input', () => {weeklyDirty=true; styleWeekInput(input); $('weeklyStatus').textContent='Ungespeicherte Änderungen';});
+            input.addEventListener('input', () => {weeklyDirty=true; $('weeklySundayCopy')?.classList.add('hidden'); styleWeekInput(input); $('weeklyStatus').textContent='Ungespeicherte Änderungen';});
             cell.append(input); row.append(cell);
           }
           body.append(row);
@@ -4179,12 +4187,30 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       else {try{shiftIntervals(value);input.classList.add('shiftWork');}catch{input.classList.add('shiftInvalid');}}
     }
 
-    async function loadWeekly(){
+    let weeklyCopyNeedsEmptyTarget = false;
+
+    async function copyWeeklyForSunday(edit){
+      const today=todayStr();
+      if(!isAdmin() || weeklyDirty || $('weeklySundayCopy').classList.contains('hidden') ||
+         weeklyLoadedStart!==weekKeyFrom(today) || new Date(today+'T12:00:00').getDay()!==0) return;
+      const sectors=collectWeeklySectors();
+      for(const days of Object.values(sectors)){
+        for(const day of Object.keys(days)){
+          if(/^(krank|k|urlaub|u)$/i.test(days[day])) days[day]='';
+        }
+      }
+      const target=addDays(weeklyLoadedStart,7);
+      $('weekPicker').value=target;
+      await loadWeekly({copySectors:sectors,edit});
+    }
+
+    async function loadWeekly({copySectors=null,edit=false}={}){
       const weekStart=weekKeyFrom($('weekPicker').value || todayStr());
       if(weeklyDirty && !confirm('Ungespeicherte Planänderungen verwerfen und neu laden?')) { $('weekPicker').value=weeklyLoadedStart; return; }
       const loadId=++weeklyLoadId;
       $('weeklyStatus').textContent='Plan wird geladen …';
       $('btnSaveWeekly').disabled=true;
+      $('weeklySundayCopy')?.classList.add('hidden');
       try{
         const [plan,registry]=await Promise.all([getDoc(doc(db,'weeklyPlans',weekStart)),getDoc(doc(db,'weeklyPlans','_people'))]);
         if(loadId!==weeklyLoadId) return;
@@ -4193,10 +4219,31 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
         weeklyLoaded=plan.exists() ? plan.data() : {};
         // Keep names for a saved week even when its account was removed later.
         for(const p of weeklyLoaded.people || []) if(!planningPeople.some(x=>x.id===p.id)) planningPeople.push(p);
-        weeklyLoadedStart=weekStart; weeklyDirty=false;
+        weeklyLoadedStart=weekStart; weeklyDirty=false; weeklyCopyNeedsEmptyTarget=false;
         $('weekPicker').value=weekStart; $('hoursWeekPicker').value=weekStart;
         $('weeklyStatus').textContent='Soll = geplanter Dienst. Ist = tatsächliche Buchungen in Stempeluhr. Änderungen hier ändern keine Stempelzeiten.';
         renderWeeklyTable();
+        if(copySectors && !plan.exists()){
+          const draft={};
+          for(const input of document.querySelectorAll('#weekBody input[data-staff]')){
+            const row=input.dataset.row, day=input.dataset.day;
+            (draft[row] ||= {})[day]=copySectors[row]?.[day] || '';
+          }
+          markWeeklyDraft(draft);
+          weeklyCopyNeedsEmptyTarget=true;
+          $('weeklyStatus').textContent=edit
+            ? 'Entwurf: Nur die gewünschten Schichten ändern, dann „Plan speichern“.'
+            : 'Entwurf übernommen. Mit „Plan speichern“ für nächste Woche bestätigen.';
+          if(edit) document.querySelector('#weekBody input:not([readonly])')?.focus({preventScroll:true});
+        }else if(copySectors){
+          $('weeklyStatus').textContent='Der gespeicherte Plan für nächste Woche wurde geöffnet. Nichts wurde überschrieben.';
+        }else{
+          const today=todayStr();
+          if(isAdmin() && plan.exists() && weekStart===weekKeyFrom(today) &&
+             new Date(today+'T12:00:00').getDay()===0){
+            $('weeklySundayCopy')?.classList.remove('hidden');
+          }
+        }
       }catch(err){$('weeklyStatus').textContent='Plan konnte nicht geladen werden: '+err.message;}
       finally{if(loadId===weeklyLoadId) $('btnSaveWeekly').disabled=!weeklyLoadedStart || weeklyLoadedStart!==weekStart;}
     }
@@ -4278,6 +4325,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
         await runTransaction(db,async transaction=>{
           const planRef=doc(db,'weeklyPlans',weekStart), peopleRef=doc(db,'weeklyPlans','_people');
           const plan=await transaction.get(planRef), registry=await transaction.get(peopleRef);
+          if(weeklyCopyNeedsEmptyTarget && plan.exists()) throw new Error('Für diese Woche wurde inzwischen ein Plan gespeichert. Bitte laden.');
           const latest=plan.exists()?plan.data():{};
           const version=d=>JSON.stringify([d.entries||{},d.sectorEntries||{},d.people||[]]);
           if(version(latest)!==version(weeklyLoaded)) throw new Error('Der Plan wurde inzwischen geändert. Bitte neu laden und die Änderungen erneut prüfen.');
@@ -7631,7 +7679,9 @@ bruchCache.sort((a, b) => {
     $("btnDeleteAllSupplierOrders").addEventListener("click", deleteAllSupplierOrders);
 
     $('weeklyAddPerson').addEventListener('click',addWeeklyPerson);
-    $('weekPicker').addEventListener('change',loadWeekly);
+    $('weeklyCopyUnchanged').addEventListener('click',()=>copyWeeklyForSunday(false));
+    $('weeklyCopyEdit').addEventListener('click',()=>copyWeeklyForSunday(true));
+    $('weekPicker').addEventListener('change',()=>loadWeekly());
     window.addEventListener('beforeunload',event=>{if(weeklyDirty){event.preventDefault();event.returnValue='';}});
     $("btnLoadWeekly").addEventListener("click", buildWeeklyTable);
     $("btnSaveWeekly").addEventListener("click", saveWeekly);
