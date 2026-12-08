@@ -724,7 +724,25 @@
   #viewWeekly .weekTable input[data-day]:focus-visible{outline:2px solid #952f4d;outline-offset:1px}
 }
 
- /* Matteo Next Generation — dashboard only */
+ .weeklyCompactValue,#weeklyWidthToggle{display:none}
+@media screen and (max-width:700px){
+  #weeklyWidthToggle{display:inline-flex;margin:0 0 8px;align-items:center}
+  #viewWeekly:not(.weeklyWide) .weekTable{width:100%;min-width:0;table-layout:fixed}
+  #viewWeekly:not(.weeklyWide) .weekTable th,#viewWeekly:not(.weeklyWide) .weekTable td{padding:6px 2px;font-size:clamp(9px,2.7vw,12px);overflow-wrap:anywhere}
+  #viewWeekly:not(.weeklyWide) .weekTable #weekHeadRow th:first-child,
+  #viewWeekly:not(.weeklyWide) .weekTable .staffNameCell{width:24%;min-width:0;position:static;box-shadow:none;padding-left:4px}
+  #viewWeekly:not(.weeklyWide) .weekTable .departmentRow th{position:static;box-shadow:none;width:auto;min-width:0;font-size:13px;padding:5px 8px}
+  #viewWeekly:not(.weeklyWide) .weekTable #weekHeadRow th{white-space:normal}
+  #viewWeekly:not(.weeklyWide) .weekTable .staffNameCell select,
+  #viewWeekly:not(.weeklyWide) .weekTable input[data-day]{display:none}
+  #viewWeekly:not(.weeklyWide) .weeklyCompactValue{display:block;color:#172135;font-weight:700;line-height:1.22;font-variant-numeric:tabular-nums}
+  #viewWeekly:not(.weeklyWide) .shiftFree + .weeklyCompactValue{color:#174b2d}
+  #viewWeekly:not(.weeklyWide) .shiftVacation + .weeklyCompactValue{color:#633b06}
+  #viewWeekly:not(.weeklyWide) .shiftSick + .weeklyCompactValue,
+  #viewWeekly:not(.weeklyWide) .shiftInvalid + .weeklyCompactValue{color:#791f23}
+}
+
+/* Matteo Next Generation — dashboard only */
 body:has(#appShell:not(.hidden) #viewDashboard:not(.hidden)){background:#f2f2f4;color:#171719}
 #appShell:has(#viewDashboard:not(.hidden)) .topbar{background:#f2f2f4;color:#171719;border:0;box-shadow:none;padding:12px 4px;flex-wrap:wrap}
 #appShell:has(#viewDashboard:not(.hidden)) .brand{box-shadow:none;border-radius:50%;background:#fff}
@@ -1189,6 +1207,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
                 <div class="tiny muted">Gleicher Name = gleiche Person in weiterem Bereich. Für verschiedene Personen bitte vollständige Namen verwenden. Es wird kein Login erstellt.</div>
               </details>
             </div>
+            <button id="weeklyWidthToggle" class="ghost noPrint" type="button" aria-pressed="false">Breite Ansicht</button>
             <div class="tableWrap">
               <table class="weekTable">
                 <thead>
@@ -4171,7 +4190,11 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
             input.value = useSectors ? sector || '' : (department === person.departments[0] ? legacy : '');
             styleWeekInput(input);
             input.addEventListener('input', () => {weeklyDirty=true; $('weeklySundayCopy')?.classList.add('hidden'); styleWeekInput(input); $('weeklyStatus').textContent='Ungespeicherte Änderungen';});
-            cell.append(input); row.append(cell);
+            const compact=document.createElement('span');
+            compact.className='weeklyCompactValue';
+            compact.textContent=input.value || '–';
+            input.addEventListener('input',()=>{compact.textContent=input.value || '–';});
+            cell.append(input,compact); row.append(cell);
           }
           body.append(row);
         }
@@ -4179,6 +4202,12 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       if(!weeklyPeople.length) body.innerHTML = '<tr><td colspan="8">Noch keine Mitarbeiter für diese Woche.</td></tr>';
       $('btnSaveWeekly').classList.toggle('hidden',!isAdmin());
       $('weeklyTools').classList.toggle('hidden',!isAdmin());
+    }
+
+    function setWeeklyWide(wide){
+      $('viewWeekly').classList.toggle('weeklyWide',wide);
+      $('weeklyWidthToggle').setAttribute('aria-pressed',String(wide));
+      $('weeklyWidthToggle').textContent=wide ? 'Ganze Woche' : 'Breite Ansicht';
     }
 
     async function buildWeeklyTable(){ await loadWeekly(); }
@@ -4240,7 +4269,10 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
           $('weeklyStatus').textContent=edit
             ? 'Entwurf: Nur die gewünschten Schichten ändern, dann „Plan speichern“.'
             : 'Entwurf übernommen. Mit „Plan speichern“ für nächste Woche bestätigen.';
-          if(edit) document.querySelector('#weekBody input:not([readonly])')?.focus({preventScroll:true});
+          if(edit){
+            setWeeklyWide(true);
+            document.querySelector('#weekBody input:not([readonly])')?.focus({preventScroll:true});
+          }
         }else if(copySectors){
           $('weeklyStatus').textContent='Der gespeicherte Plan für nächste Woche wurde geöffnet. Nichts wurde überschrieben.';
         }else{
@@ -7685,6 +7717,7 @@ bruchCache.sort((a, b) => {
     $("btnDeleteAllSupplierOrders").addEventListener("click", deleteAllSupplierOrders);
 
     $('weeklyAddPerson').addEventListener('click',addWeeklyPerson);
+    $('weeklyWidthToggle').addEventListener('click',()=>setWeeklyWide(!$('viewWeekly').classList.contains('weeklyWide')));
     $('weeklyCopyUnchanged').addEventListener('click',()=>copyWeeklyForSunday(false));
     $('weeklyCopyEdit').addEventListener('click',()=>copyWeeklyForSunday(true));
     $('weekPicker').addEventListener('change',()=>loadWeekly());
