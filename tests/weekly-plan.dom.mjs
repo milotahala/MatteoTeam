@@ -44,7 +44,7 @@ try{
      document.getElementById('weeklyNewName').value=row.name;
      document.getElementById('weeklyNewDepartment').value=row.department;
      weeklyTest.addWeeklyPerson();
-     weeklyTest.expandStart(row.days).forEach((value,i)=>{
+     row.days.map(weeklyTest.expandStart).forEach((value,i)=>{
        if(value)weeklyTest.edit(row.name,row.department,i,value==='12'?'12-17':value);
      });
    }
