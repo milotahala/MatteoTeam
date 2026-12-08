@@ -26,7 +26,7 @@ try{
  const isAdmin=()=>admin; const messages=[];const showMsg=m=>messages.push(m);
  const htmlEscape=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
  const addDays=(date,n)=>{const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
- const formatDayHeader=d=>d;const todayStr=()=> '2026-10-20';const weekKeyFrom=d=>{const n=new Date(d+'T12:00:00').getDay();return addDays(d,n===0?-6:1-n)};
+ const formatDayHeader=d=>d;let testToday='2026-10-20';const todayStr=()=>testToday;const weekKeyFrom=d=>{const n=new Date(d+'T12:00:00').getDay();return addDays(d,n===0?-6:1-n)};
  const records=new Map();const doc=(db,c,id)=>c+'/'+id;
  const snap=id=>({exists:()=>records.has(id),data:()=>structuredClone(records.get(id))});
  const getDoc=async id=>snap(id);const serverTimestamp=()=>1;
@@ -34,7 +34,7 @@ try{
  const REVIEW_FIXTURE=${JSON.stringify(REVIEW_FIXTURE)};
  ${helpers}
  ${weekly}
- window.weeklyTest={loadWeekly,addWeeklyPerson,saveWeekly,linkWeeklyPerson,renderWeeklyTable,parsePhotoWords,provided:REVIEW_FIXTURE,records,messages,
+ window.weeklyTest={loadWeekly,copyWeeklyForSunday,setToday:v=>{testToday=v},addWeeklyPerson,saveWeekly,linkWeeklyPerson,renderWeeklyTable,parsePhotoWords,provided:REVIEW_FIXTURE,records,messages,
  setAdmin:v=>{admin=v},setStaff:v=>{staffCache=v},state:()=>({planningPeople,weeklyPeople,weeklyDirty,weeklyLoadedStart}),personDays,expandStart,
  edit:(name,dept,day,value)=>{const p=weeklyPeople.find(p=>p.name===name);const input=[...document.querySelectorAll('#weekBody input')].find(i=>i.dataset.row===p.id+'::'+dept&&i.dataset.day===String(day));input.value=value;input.dispatchEvent(new Event('input'));}};
  })();`});
@@ -89,5 +89,24 @@ try{
  assert.equal(await page.locator('#weekBody input:not([readonly])').count(),0);
  assert.equal(await page.locator('#weeklyTools').evaluate(e=>e.classList.contains('hidden')),true);
  await page.evaluate(()=>{weeklyTest.setAdmin(true);weeklyTest.renderWeeklyTable()});
+ await page.evaluate(async()=>{
+  weeklyTest.setToday('2026-10-25');
+  const old=weeklyTest.records.get('weeklyPlans/2026-10-19');
+  old.entries['uid-milot'][0]='U';
+  old.entries['uid-milot'][1]='Frei';
+  document.getElementById('weekPicker').value='2026-10-19';
+  await weeklyTest.loadWeekly();
+ });
+ assert.equal(await page.locator('#weeklySundayCopy').evaluate(e=>e.classList.contains('hidden')),false);
+ await page.evaluate(()=>weeklyTest.copyWeeklyForSunday(true));
+ assert.equal(await page.evaluate(()=>weeklyTest.state().weeklyLoadedStart),'2026-10-26');
+ assert.equal(await page.evaluate(()=>weeklyTest.records.has('weeklyPlans/2026-10-26')),false);
+ await page.evaluate(async()=>{weeklyTest.edit('Person1','Pizza',0,'11-18');await weeklyTest.saveWeekly()});
+ assert.deepEqual(await page.evaluate(()=>{const entries=weeklyTest.records.get('weeklyPlans/2026-10-26').entries;const id=weeklyTest.state().weeklyPeople.find(p=>p.name==='Person1').id;return [entries['uid-milot'][0],entries['uid-milot'][1],entries['uid-milot'][6],entries[id][0]]}),['','Frei','','11-18']);
+ await page.evaluate(async()=>{document.getElementById('weekPicker').value='2026-10-19';await weeklyTest.loadWeekly();await weeklyTest.copyWeeklyForSunday(false)});
+ assert.equal(await page.evaluate(()=>weeklyTest.state().weeklyDirty),false);
+ assert.match(await page.locator('#weeklyStatus').evaluate(e=>e.textContent),/Nichts wurde überschrieben/);
  console.log('PASS: direct planning without import, 16 identities/18 sectors, atomic save, account linking/history, sick-leave override, concurrent edits, separate actuals, staff read-only.');
 }finally{dom?.window.close()}
+
+
