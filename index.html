@@ -338,7 +338,7 @@
     .weekTable input.shiftFree{border-color:#16a34a;background:rgba(22,163,74,.16);color:#86efac;font-weight:850}
     .weekTable input.shiftVacation{border-color:#d97706;background:rgba(217,119,6,.18);color:#fcd34d;font-weight:850}
     .weekTable input.shiftSick{border-color:#ef4444;background:rgba(239,68,68,.18);color:#fecaca;font-weight:850}
-    .weekTable input.shiftInvalid,#weeklyReviewBody input.shiftInvalid{border-color:#dc2626;background:rgba(220,38,38,.12);color:#fca5a5}
+    .weekTable input.shiftInvalid{border-color:#dc2626;background:rgba(220,38,38,.12);color:#fca5a5}
     .weekToolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     .weekDateNav{display:grid;grid-template-columns:auto minmax(160px,1fr) auto;gap:7px;align-items:center}
     .weekArrow{width:44px;min-height:48px;border:1px solid #626872;border-radius:12px;background:#454b53;color:#fff;cursor:pointer;font-size:20px}
@@ -703,30 +703,22 @@
     .recipeAllergenGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.recipeAllergenOption{display:flex;align-items:center;gap:9px;min-height:46px;padding:9px 11px;border:1px solid #737a84;border-radius:12px;background:#30343a;color:#f7faff;cursor:pointer}.recipeAllergenOption:has(input:checked){border-color:#2dd486;background:#123b32}.recipeAllergenOption input{width:20px;height:20px;accent-color:#2dd486}@media(max-width:600px){.recipeAllergenGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     .recipeDetails{margin-top:12px;padding-top:12px;border-top:1px solid #626872}.recipeDetails summary{cursor:pointer;font-weight:850;color:#fff}.recipeSteps{white-space:pre-wrap;line-height:1.55;color:#dce7f5}
     @media(max-width:760px){.recipeToolbar{grid-template-columns:1fr}.recipeGrid{grid-template-columns:1fr}.recipeCost{grid-template-columns:repeat(2,1fr)}.ingredientRow{grid-template-columns:minmax(0,1fr) 110px 44px;padding:12px}.ingredientRow .ingredientName{grid-column:1/-1}.ingredientRow .field:nth-child(2){grid-column:1}.ingredientRow .field:nth-child(3){grid-column:2}.ingredientRow .field:nth-child(4){grid-column:1/3}.ingredientRow .ingredientRemove{grid-column:3;grid-row:3}}
-    /* Compact photo review: one visible identity cell and seven shift cells. */
-    #weeklyImportPanel{min-width:0}
-    #weeklyImportPanel h3{font-size:18px;margin:0 0 8px}
-    #weeklyReview .weeklyReviewTable{table-layout:fixed;min-width:632px;width:100%}
-    #weeklyReview .weeklyReviewTable th,#weeklyReview .weeklyReviewTable td{padding:5px 3px;vertical-align:middle;text-align:center;font-size:12px}
-    #weeklyReview .weeklyReviewTable th:first-child,#weeklyReview .weeklyReviewTable td:first-child{position:sticky;left:0;width:128px;text-align:left;background:#454b53;z-index:2;border-right:1px solid #626872}
-    #weeklyReview .weeklyReviewTable thead th:first-child{z-index:3;background:#51565e}
-    #weeklyReview .weeklyReviewTable input[data-import-day]{width:100%;min-width:0;min-height:38px;height:38px;padding:4px 2px;font-size:16px;letter-spacing:-.4px;border-radius:7px;text-align:center}
-    #weeklyReview .weeklyReviewWrap{margin:8px 0;border:1px solid #626872;border-radius:10px}
-    #weeklyReview .weeklyPersonEditor summary{cursor:pointer;list-style:none;min-height:54px;padding:3px 5px;line-height:1.25}
-    #weeklyReview .weeklyPersonEditor summary::-webkit-details-marker{display:none}
-    #weeklyReview .weeklyPersonEditor strong{display:block;font-size:13px;overflow-wrap:anywhere}
-    #weeklyReview .weeklyPersonMeta{display:block;margin-top:3px;font-size:10px;color:var(--muted);line-height:1.3}
-    #weeklyReview .weeklyEditHint{display:block;font-size:10px;color:#80caff;margin-top:3px}
-    #weeklyReview .weeklyPersonFields{display:grid;gap:7px;padding:7px 3px;border-top:1px solid #626872}
-    #weeklyReview .weeklyPersonFields label{font-size:11px;color:var(--muted)}
-    #weeklyReview .weeklyPersonFields .input{min-width:0;min-height:38px;padding:5px 3px;font-size:16px;border-radius:7px}
-    #weeklyReview .weeklySkipRow{opacity:.5}
-    #weeklyImportPanel .weeklyReference,#weeklyImportPanel .weeklyImportHelp{font-size:12px;margin:10px 0;color:var(--muted)}
-    #weeklyImportPanel .weeklyReference summary,#weeklyImportPanel .weeklyImportHelp summary{cursor:pointer;padding:6px 0}
-    #weeklyImportPanel .weeklyScrollHint{font-size:11px;margin-top:10px}
-    #weeklyReviewDates{font-size:12px;line-height:1.4;margin:10px 0}
+@media screen {
+  #viewWeekly{background:#fff;color:#252124;border:1px solid #e8e1e3}
+  #viewWeekly .sectionTitle{color:#281c21}
+  #viewWeekly .sectionSub,#viewWeekly .muted{color:#635b5e}
+  #viewWeekly .tableWrap{border:1px solid #e8e1e3;border-radius:12px}
+  #viewWeekly .weekTable{border-spacing:0;min-width:680px}
+  #viewWeekly .weekTable th,#viewWeekly .weekTable td{border-color:#e8e1e3}
+  #viewWeekly .weekTable thead th{background:#f6f2f3;color:#382e33}
+  #viewWeekly .weekTable .departmentRow th{background:#f5e8ec;color:#6d2039;text-align:left;padding:9px 12px}
+  #viewWeekly .weekTable .staffNameCell{background:#fff;color:#252124}
+  #viewWeekly .weekTable input[data-day]{min-height:38px;border-radius:7px}
+  #viewWeekly .weekTable input[data-day]:read-only:not(:hover){border-color:transparent}
+  #viewWeekly .weekTable input[data-day]:focus-visible{outline:2px solid #952f4d;outline-offset:1px}
+}
 
-/* Matteo Next Generation — dashboard only */
+ /* Matteo Next Generation — dashboard only */
 body:has(#appShell:not(.hidden) #viewDashboard:not(.hidden)){background:#f2f2f4;color:#171719}
 #appShell:has(#viewDashboard:not(.hidden)) .topbar{background:#f2f2f4;color:#171719;border:0;box-shadow:none;padding:12px 4px;flex-wrap:wrap}
 #appShell:has(#viewDashboard:not(.hidden)) .brand{box-shadow:none;border-radius:50%;background:#fff}
@@ -1171,33 +1163,17 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
                   <input id="weekPicker" class="input" type="date" />
                   <button id="btnNextWeek" class="weekArrow" type="button" aria-label="Nächste Woche">›</button>
                 </div>
-                <button id="btnLoadWeekly" class="ghost" type="button">Load</button>
+                <button id="btnLoadWeekly" class="ghost" type="button">Woche laden</button>
                 <button id="btnSaveWeekly" class="btn" type="button">Plan speichern</button>
               </div>
             </div>
 
             <div id="weeklyStatus" class="sectionSub" role="status" style="margin:12px 0"></div>
             <div id="weeklyTools" class="adminOnly noPrint" style="margin:12px 0">
-              <div class="row">
-                <label class="ghost" style="cursor:pointer">Plan importieren (Foto / Datei)<input id="weeklyPhotoFile" class="hidden" type="file" accept="image/*,.json,application/json" /></label>
-              </div>
               <details style="margin-top:12px"><summary>Mitarbeiter ohne Konto / weiteren Bereich hinzufügen</summary>
                 <div class="row" style="margin-top:10px"><input id="weeklyNewName" class="input" placeholder="Name" aria-label="Mitarbeitername" style="max-width:220px"/><select id="weeklyNewDepartment" class="input" aria-label="Bereich" style="max-width:170px"><option>Pizza</option><option>Kasse</option><option>Service</option><option>Küche</option></select><button id="weeklyAddPerson" class="ghost" type="button">Hinzufügen</button></div>
                 <div class="tiny muted">Gleicher Name = gleiche Person in weiterem Bereich. Für verschiedene Personen bitte vollständige Namen verwenden. Es wird kein Login erstellt.</div>
               </details>
-              <div id="weeklyImportPanel" class="item hidden" style="margin-top:12px">
-                <h3>Foto prüfen und zuordnen</h3>
-                <div id="weeklyOcrStatus" role="status" class="tiny muted"></div>
-                <details id="weeklyPhotoReference" class="hidden weeklyReference"><summary>Originalfoto anzeigen</summary><img id="weeklyPhotoPreview" class="hidden" alt="Dienstplan zum Vergleichen" style="max-width:100%;max-height:280px;object-fit:contain;background:white;margin:10px 0"/></details>
-                <div id="weeklyReview" class="hidden">
-                  <p id="weeklyReviewDates" class="tiny"></p>
-                  <div class="tiny muted weeklyScrollHint">↔ Weitere Tage nach rechts · Name antippen zum Ändern</div><div class="tableWrap weeklyReviewWrap"><table class="weeklyReviewTable"><thead><tr><th>Mitarbeiter</th><th>Mo</th><th>Di</th><th>Mi</th><th>Do</th><th>Fr</th><th>Sa</th><th>So</th></tr></thead><tbody id="weeklyReviewBody"></tbody></table></div>
-                  <details class="weeklyImportHelp"><summary>Hinweise zu Zeiten und Zuordnung</summary><p class="tiny muted">Rote Felder brauchen ein vollständiges Zeitintervall. 18/19 endet um 04:00, Freitag/Samstag um 06:00 am Folgetag. Leere Zellen überschreiben keine vorhandenen Einträge. Neue Namen bleiben ohne Konto; doppelte Namen in verschiedenen Bereichen werden einer Person zugeordnet.</p></details>
-                  <label class="row"><input id="weeklyReviewed" type="checkbox"/> Ich habe Zielwoche, Namen, Zuordnung und Zeiten mit dem Foto geprüft.</label>
-                  <button id="weeklyApplyImport" class="btn" type="button" style="margin-top:10px">In Planentwurf übernehmen</button>
-                </div>
-                <button id="weeklyCancelImport" class="ghost" type="button" style="margin-top:10px">Schließen</button>
-              </div>
             </div>
             <div class="tableWrap">
               <table class="weekTable">
@@ -2035,7 +2011,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script type="module">
     import {setupInvoice} from "./invoice.mjs?v=38";
-    import {DEPARTMENTS, normalizeName, shiftIntervals, shiftTotals, expandStart, combineSectorDays, personDays, parsePhotoWords, preparePhoto} from './weekly-plan.mjs';
+    import {DEPARTMENTS, normalizeName, shiftIntervals, shiftTotals, combineSectorDays, personDays} from './weekly-plan.mjs';
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
     import {
       getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updatePassword, sendPasswordResetEmail
@@ -2112,7 +2088,6 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
     let timeClockLocationBusy = false;
     let timeClockAdminUnsubscribe = null;
     let announcementUnsubscribe = null;
-    let weeklyPlanNotificationUnsubscribe = null;
     let announcementNotificationReady = false;
     let knownAnnouncementIds = new Set();
     let timeClockAdminTimer = null;
@@ -4110,8 +4085,6 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
     let weeklyDirty = false;
     let weeklyLoadId = 0;
     let weeklyLoadedStart = '';
-    let weeklyPreviewRows = [];
-    let weeklyPreviewDates = [];
     let weeklyPhotoUrl = '';
 
     function collectWeeklySectors(){
@@ -4147,14 +4120,14 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
         const header = document.createElement('tr');
         header.className = 'departmentRow';
         header.dataset.department = department;
-        header.innerHTML = `<th>${htmlEscape(department)}</th>` + Array.from({length:7}, (_,i) => `<th>${htmlEscape(formatDayHeader(addDays(weekStart,i)))}</th>`).join('');
+        header.innerHTML = `<th colspan="8" scope="rowgroup">${htmlEscape(department)}</th>`;
         body.append(header);
         for(const person of people){
           const row = document.createElement('tr');
           const name = document.createElement('td');
           name.className = 'staffNameCell';
           const linked = staffCache.some(s => s.id === person.accountId);
-          name.innerHTML = `<strong>${htmlEscape(person.name)}</strong><div class="tiny muted">${linked ? htmlEscape(department) : 'Ohne Konto'}</div>`;
+          name.innerHTML = `<strong>${htmlEscape(person.name)}</strong><div class="tiny muted">${linked ? '' : 'Ohne Konto'}</div>`;
           if(isAdmin() && !linked){
             const select = document.createElement('select');
             select.className = 'input noPrint'; select.style.marginTop = '6px';
@@ -4188,7 +4161,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
           body.append(row);
         }
       }
-      if(!weeklyPeople.length) body.innerHTML = '<tr><td colspan="8">Noch keine Mitarbeiter. Plan aus Foto importieren oder Namen hinzufügen.</td></tr>';
+      if(!weeklyPeople.length) body.innerHTML = '<tr><td colspan="8">Noch keine Mitarbeiter für diese Woche.</td></tr>';
       $('btnSaveWeekly').classList.toggle('hidden',!isAdmin());
       $('weeklyTools').classList.toggle('hidden',!isAdmin());
     }
@@ -4222,7 +4195,6 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
         weeklyLoadedStart=weekStart; weeklyDirty=false;
         $('weekPicker').value=weekStart; $('hoursWeekPicker').value=weekStart;
         $('weeklyStatus').textContent='Soll = geplanter Dienst. Ist = tatsächliche Buchungen in Stempeluhr. Änderungen hier ändern keine Stempelzeiten.';
-        $('weeklyImportPanel').classList.add('hidden');
         renderWeeklyTable();
       }catch(err){$('weeklyStatus').textContent='Plan konnte nicht geladen werden: '+err.message;}
       finally{if(loadId===weeklyLoadId) $('btnSaveWeekly').disabled=!weeklyLoadedStart || weeklyLoadedStart!==weekStart;}
@@ -4325,149 +4297,12 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       try{return shiftTotals(value);}catch{return {total:0,night:0,breakHours:0,label:value || '-'};}
     }
 
-    function showWeeklyReview(rows,dates=[]){
-      if(!isAdmin()) return;
-      weeklyPreviewRows=rows.map(r=>({...r,days:r.days.map(expandStart)}));
-      weeklyPreviewDates=dates;
-      $('weeklyImportPanel').classList.remove('hidden');
-      const people=makeWeeklyPeople();
-      const options=people.map(p=>`<option value="${htmlEscape(p.id)}">${htmlEscape(p.name)}${p.accountId?'':' (ohne Konto)'}</option>`).join('');
-      $('weeklyReviewBody').innerHTML=weeklyPreviewRows.map((r,index)=>{
-        return `<tr data-import-row="${index}"><td><details class="weeklyPersonEditor"><summary aria-label="${htmlEscape(r.name)} ändern"><strong data-review-name>${htmlEscape(r.name)}</strong><span class="weeklyPersonMeta"><span data-review-department>${htmlEscape(r.department)}</span> · <span data-review-account>Ohne Konto</span></span><span class="weeklyEditHint">Ändern</span></summary><div class="weeklyPersonFields"><label>Name<input class="input" data-import-name value="${htmlEscape(r.name)}" aria-label="Name"/></label><label>Konto<select class="input" data-import-person aria-label="Person zuordnen"><option value="">Neue Planperson</option>${options}<option value="skip">Zeile überspringen</option></select></label><label>Bereich<select class="input" data-import-department aria-label="Bereich">${DEPARTMENTS.map(d=>`<option${d===r.department?' selected':''}>${htmlEscape(d)}</option>`).join('')}</select></label></div></details></td>${r.days.map((v,day)=>`<td><input class="input" data-import-day="${day}" value="${htmlEscape(v)}" aria-label="${htmlEscape(r.name)} Tag ${day+1}"/></td>`).join('')}</tr>`;
-      }).join('');
-      $('weeklyReviewBody').querySelectorAll('tr').forEach((tr,index)=>{
-        const matches=people.filter(p=>normalizeName(p.name)===normalizeName(weeklyPreviewRows[index].name));
-        if(matches.length===1) tr.querySelector('[data-import-person]').value=matches[0].id;
-        const refreshPersonSummary=()=>{
-          const person=tr.querySelector('[data-import-person]');
-          tr.querySelector('[data-review-name]').textContent=tr.querySelector('[data-import-name]').value || 'Name fehlt';
-          tr.querySelector('[data-review-department]').textContent=tr.querySelector('[data-import-department]').value;
-          const linked=people.find(p=>p.id===person.value);
-          tr.querySelector('[data-review-account]').textContent=person.value==='skip' ? 'Überspringen' : linked?.accountId ? 'Konto verbunden' : 'Ohne Konto';
-          tr.classList.toggle('weeklySkipRow',person.value==='skip');
-        };
-        refreshPersonSummary();
-        tr.querySelectorAll('[data-import-name],[data-import-person],[data-import-department]').forEach(input=>input.addEventListener('input',refreshPersonSummary));
-        tr.querySelectorAll('[data-import-day]').forEach(input=>{styleWeekInput(input);input.addEventListener('input',()=>styleWeekInput(input));});
-      });
-      $('weeklyReviewDates').textContent=`Zielwoche: ${weeklyLoadedStart} bis ${addDays(weeklyLoadedStart,6)}${dates.length ? ' · Foto: '+dates[0]+'–'+dates[6] : ''}. 12:00: Ende wählen (12–17 / 12–22).`;
-      $('weeklyReviewed').checked=false;
-      $('weeklyReview').classList.remove('hidden');
-    }
-
-    function applyWeeklyReview(){
-      if(!isAdmin()) return;
-      if(!$('weeklyReviewed').checked) return showMsg('Bitte zuerst Namen, Woche und Zeiten prüfen und das Kontrollkästchen bestätigen.');
-      if(weeklyPreviewDates.length && weeklyPreviewDates.some((date,i)=>{
-        const parts=date.split('.').map(Number), actual=addDays(weeklyLoadedStart,i).split('-').map(Number);
-        return parts[0]!==actual[2] || parts[1]!==actual[1];
-      })) return showMsg('Die Datumsangaben im Foto passen nicht zur Zielwoche. Bitte richtige Woche laden und Foto erneut importieren.');
-      const previous=JSON.parse(JSON.stringify(planningPeople));
-      const sectors=collectWeeklySectors(), imported=new Set(), nameIds=new Map();
-      try{
-        for(const tr of $('weeklyReviewBody').querySelectorAll('tr')){
-          const selected=tr.querySelector('[data-import-person]').value;
-          if(selected==='skip') continue;
-          const name=safe(tr.querySelector('[data-import-name]').value);
-          const department=tr.querySelector('[data-import-department]').value;
-          if(!name) throw new Error('Ein Mitarbeitername fehlt.');
-          let person=makeWeeklyPeople().find(p=>p.id===selected);
-          if(!person){
-            const key=normalizeName(name);
-            const reused=nameIds.get(key);
-            person=reused ? planningPeople.find(p=>p.id===reused) : null;
-            if(!person){person={id:'plan_'+crypto.randomUUID(),name,departments:[],accountId:''};planningPeople.push(person);nameIds.set(key,person.id);}
-          }
-          if(!planningPeople.some(p=>p.id===person.id)) planningPeople.push(person);
-          person=planningPeople.find(p=>p.id===person.id);
-          if(!person.departments.includes(department)) person.departments.push(department);
-          const rowKey=`${person.id}::${department}`;
-          if(imported.has(rowKey)) throw new Error(`${name}: doppelte Zeile im Bereich ${department}. Bitte zuordnen oder überspringen.`);
-          imported.add(rowKey);
-          const target=sectors[rowKey] ||= {};
-          tr.querySelectorAll('[data-import-day]').forEach(input=>{
-            const value=safe(input.value), day=Number(input.dataset.importDay);
-            if(!value) return; // Blanks never silently erase an existing shift.
-            shiftIntervals(value);
-            if(target[day] && target[day]!==value) throw new Error(`${name}, Tag ${day+1}: Im Zielplan steht bereits „${target[day]}“. Bitte bestehende Schicht zuerst im Plan abgleichen.`);
-            target[day]=value;
-          });
-        }
-        if(!imported.size) throw new Error('Keine Zeile zum Übernehmen ausgewählt.');
-        markWeeklyDraft(sectors);
-        $('weeklyImportPanel').classList.add('hidden');
-        showMsg('In den Entwurf übernommen. Bitte den Plan kontrollieren und speichern.');
-      }catch(err){planningPeople=previous;showMsg(err.message);}
-    }
-
-    async function importWeeklyPhoto(file){
-      if(!isAdmin() || !file) return;
-      if(!weeklyLoadedStart) return showMsg('Bitte zuerst eine Woche laden.');
-      if(/\.json$/i.test(file.name) || file.type==='application/json'){
-        try{
-          if(file.size>1024*1024) throw new Error('Importdatei ist zu groß.');
-          const payload=JSON.parse(await file.text());
-          if(payload.format!=='matteoteam-plan-v1' || !Array.isArray(payload.rows) || payload.rows.length>100 || !/^\d{4}-\d{2}-\d{2}$/.test(payload.weekStart || '') || weekKeyFrom(payload.weekStart)!==payload.weekStart) throw new Error('Ungültige Planimportdatei.');
-          if(!payload.rows.length || payload.rows.some(r=>typeof r.name!=='string' || r.name.length>120 || !DEPARTMENTS.includes(r.department) || !Array.isArray(r.days) || r.days.length!==7 || r.days.some(v=>typeof v!=='string' || v.length>80))) throw new Error('Ungültige Planzeilen.');
-          if(weeklyLoadedStart!==payload.weekStart){$('weekPicker').value=payload.weekStart;await loadWeekly();if(weeklyLoadedStart!==payload.weekStart) return;}
-          $('weeklyPhotoPreview').classList.add('hidden');$('weeklyPhotoReference').classList.add('hidden');
-          $('weeklyOcrStatus').textContent='Importdatei geladen. Bitte alle Angaben vor dem Übernehmen prüfen.';
-          showWeeklyReview(payload.rows,Array.from({length:7},(_,i)=>{const d=addDays(payload.weekStart,i).split('-');return `${Number(d[2])}.${Number(d[1])}`;}));
-        }catch(err){showMsg('Import nicht möglich: '+err.message);}
-        finally{$('weeklyPhotoFile').value='';}
-        return;
-      }
-      if(file.size>20*1024*1024) return showMsg('Bitte ein Foto unter 20 MB verwenden.');
-      const status=$('weeklyOcrStatus');
-      $('weeklyImportPanel').classList.remove('hidden');$('weeklyReview').classList.add('hidden');
-      if(weeklyPhotoUrl) URL.revokeObjectURL(weeklyPhotoUrl);
-      weeklyPhotoUrl=URL.createObjectURL(file);
-      $('weeklyPhotoPreview').src=weeklyPhotoUrl;$('weeklyPhotoPreview').classList.remove('hidden');$('weeklyPhotoReference').classList.remove('hidden');$('weeklyPhotoReference').open=false;
-      status.textContent='Foto wird auf diesem Gerät gelesen …';
-      $('weeklyPhotoFile').disabled=true;
-      let worker;
-      const loadId=weeklyLoadId;
-      try{
-        if(!window.Tesseract) await new Promise((resolve,reject)=>{
-          const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-          script.onload=resolve;script.onerror=()=>{script.remove();reject(new Error('Texterkennung konnte nicht geladen werden. Bitte Internetverbindung prüfen.'));};document.head.append(script);
-        });
-        worker=await window.Tesseract.createWorker('deu+eng',1,{logger:m=>{status.textContent=`Texterkennung: ${m.status} ${Math.round((m.progress || 0)*100)} %`;}});
-        await worker.setParameters({tessedit_pageseg_mode:'6'});
-        const result=await worker.recognize(await preparePhoto(file));
-        if(loadId!==weeklyLoadId || !isAdmin()) return;
-        const parsed=parsePhotoWords(result.data.words || []);
-        showWeeklyReview(parsed.rows,parsed.dates);
-        status.textContent='Erkennung fertig. Jede Zeile mit dem Foto vergleichen; Lesefehler sind möglich.';
-      }catch(err){status.textContent='Import nicht möglich: '+err.message+' Namen können auch manuell zum Plan hinzugefügt werden.';}
-      finally{if(worker) await worker.terminate();$('weeklyPhotoFile').disabled=false;$('weeklyPhotoFile').value='';}
-    }
-
     async function moveWeek(days){
       const current = weekKeyFrom($("weekPicker").value || todayStr());
       $("weekPicker").value = addDays(current, days);
       await buildWeeklyTable();
     }
 
-    function startWeeklyPlanNotifications(){
-      weeklyPlanNotificationUnsubscribe?.();
-      const weekStart = weekKeyFrom(todayStr());
-      const seenKey = `matteoWeeklyPlanSeen:${currentUser.uid}:${weekStart}`;
-      weeklyPlanNotificationUnsubscribe = onSnapshot(doc(db,"weeklyPlans",weekStart), snapshot => {
-        if(!snapshot.exists()) return;
-        const data = snapshot.data();
-        const updated = data.updatedAt?.toMillis ? data.updatedAt.toMillis() : 0;
-        const seen = Number(localStorage.getItem(seenKey) || 0);
-        if(updated > seen && data.updatedBy !== currentUser.uid){
-          notifyTeamEvent(
-            "Neuer Wochenplan",
-            `Der Wochenplan ab ${weekStart.split("-").reverse().join(".")} wurde aktualisiert.`,
-            {tag:`wochenplan-${weekStart}`,url:"./#wochenplan"}
-          );
-        }
-        if(updated) localStorage.setItem(seenKey,String(updated));
-      }, err => console.warn("Wochenplan-Benachrichtigung",err));
-    }
 
     let lastHoursPayload = null;
 
@@ -5098,73 +4933,56 @@ ${lastHoursPayload.details.join("\n")}`;
       vacationPopupShown = false;
     }
 
-    async function applyUrlaubToWeekly(req){
-      const planCode = req.type === "frei" ? "Frei" : "U";
-      let cur = req.from;
-      while(cur <= req.to){
-        const weekStart = weekKeyFrom(cur);
-        const dayIndex = Math.floor((new Date(cur+"T12:00:00") - new Date(weekStart+"T12:00:00")) / (1000*60*60*24));
-        const ref = doc(db, "weeklyPlans", weekStart);
-        const snap = await getDoc(ref);
-        const data = snap.exists() ? snap.data() : { weekStart, entries:{} };
-        data.entries = data.entries || {};
-        data.entries[req.staffId] = data.entries[req.staffId] || {};
-        data.entries[req.staffId][String(dayIndex)] = planCode;
-        await setDoc(ref, {
-          weekStart,
-          entries: data.entries,
-          updatedBy: currentUser.uid,
-          updatedAt: serverTimestamp()
-        });
-        cur = addDays(cur, 1);
-      }
-    }
-
-    async function removeUrlaubFromWeekly(req){
-      const planCode = req.type === "frei" ? "Frei" : "U";
-      let cur = req.from;
-      while(cur <= req.to){
-        const weekStart = weekKeyFrom(cur);
-        const dayIndex = Math.floor((new Date(cur+"T12:00:00") - new Date(weekStart+"T12:00:00")) / (1000*60*60*24));
-        const ref = doc(db, "weeklyPlans", weekStart);
-        const snap = await getDoc(ref);
-        if(snap.exists()){
-          const data = snap.data();
-          data.entries = data.entries || {};
-          data.entries[req.staffId] = data.entries[req.staffId] || {};
-          if(data.entries[req.staffId][String(dayIndex)] === planCode){
-            data.entries[req.staffId][String(dayIndex)] = "";
-            await setDoc(ref, {
-              weekStart,
-              entries:data.entries,
-              updatedBy:currentUser.uid,
-              updatedAt:serverTimestamp()
-            });
-          }
-        }
-        cur = addDays(cur, 1);
-      }
-    }
-
     window.handleUrlaub = async (id, status) => {
-      if(!isAdmin()) return;
-      const req = urlaubCache.find(x => x.id === id);
-      if(!req) return;
-      await updateDoc(doc(db, "vacationRequests", id), {
-        status,
-        decidedBy: currentUser.uid,
-        decidedAt: serverTimestamp()
-      });
-      if(status === "approved"){
-        await applyUrlaubToWeekly(req);
-        await loadWeekly();
-      }else if(status === "rejected" && req.status === "approved"){
-        await removeUrlaubFromWeekly(req);
-        await loadWeekly();
-      }
-      await loadUrlaub();
-      await loadDashboard();
-      showMsg(`${req.type === "frei" ? "Frei" : "Urlaub"} ${status}.`);
+      if(!isAdmin() || !["approved","rejected"].includes(status)) return;
+      const requestRef = doc(db, "vacationRequests", id);
+      try {
+        await runTransaction(db, async tx => {
+          const snap = await tx.get(requestRef);
+          if(!snap.exists()) throw new Error("Antrag nicht gefunden.");
+          const req = snap.data();
+          if(req.status === status || !["pending","approved","rejected"].includes(req.status)) return;
+          const weeks = new Map(), backup = {...(req.weeklyBackup || {})};
+          if(status === "approved" || req.status === "approved"){
+            if(!req.staffId || !req.from || !req.to || req.to < req.from) throw new Error("Ungültiger Zeitraum.");
+            let count = 0;
+            for(let day=req.from; day<=req.to; day=addDays(day,1)){
+              if(++count>366) throw new Error("Zeitraum zu lang.");
+              const week = weekKeyFrom(day);
+              if(!weeks.has(week)) weeks.set(week,[]);
+              weeks.get(week).push([day, Math.round((new Date(day+"T12:00:00")-new Date(week+"T12:00:00"))/86400000)]);
+            }
+          }
+          const plans = await Promise.all([...weeks].map(async ([week,days]) => {
+            const ref = doc(db,"weeklyPlans",week);
+            return {week,days,ref,snap:await tx.get(ref)};
+          }));
+          const code = req.type === "frei" ? "Frei" : "U";
+          for(const plan of plans){
+            const data = plan.snap.data() || {};
+            const entries = {...(data.entries || {})};
+            const own = {...(entries[req.staffId] || {})};
+            let changed = false;
+            for(const [date,idx] of plan.days){
+              if(status === "approved" && !["Krank","U","Frei"].includes(own[idx])){
+                backup[date] = own[idx] ?? null;
+                own[idx] = code; changed = true;
+              }else if(status === "rejected" && own[idx] === code && Object.hasOwn(backup,date)){
+                if(backup[date] === null) delete own[idx]; else own[idx] = backup[date];
+                changed = true;
+              }
+            }
+            if(changed){
+              entries[req.staffId] = own;
+              tx.set(plan.ref,{...data,weekStart:plan.week,entries,updatedBy:currentUser.uid,updatedAt:serverTimestamp()});
+            }
+          }
+          tx.update(requestRef,{status,weeklyBackup:status==="approved"?backup:{},decidedBy:currentUser.uid,decidedAt:serverTimestamp()});
+        });
+        if(!$("viewWeekly").classList.contains("hidden")) await loadWeekly();
+        await loadUrlaub();
+        await loadDashboard();
+      }catch(err){showMsg("Antrag konnte nicht geändert werden: "+err.message);}
     };
 
     window.cancelUrlaub = async id => {
@@ -7626,7 +7444,6 @@ bruchCache.sort((a, b) => {
       await loadOrders();
       startOrders();
       startAnnouncementChat();
-      startWeeklyPlanNotifications();
       startTasks();
       await loadDocuments();
       await loadSickLeave();
@@ -7775,9 +7592,6 @@ bruchCache.sort((a, b) => {
     $("btnDeleteAllSupplierOrders").addEventListener("click", deleteAllSupplierOrders);
 
     $('weeklyAddPerson').addEventListener('click',addWeeklyPerson);
-    $('weeklyApplyImport').addEventListener('click',applyWeeklyReview);
-    $('weeklyCancelImport').addEventListener('click',()=>$('weeklyImportPanel').classList.add('hidden'));
-    $('weeklyPhotoFile').addEventListener('change',event=>importWeeklyPhoto(event.target.files[0]));
     $('weekPicker').addEventListener('change',loadWeekly);
     window.addEventListener('beforeunload',event=>{if(weeklyDirty){event.preventDefault();event.returnValue='';}});
     $("btnLoadWeekly").addEventListener("click", buildWeeklyTable);
@@ -8170,10 +7984,6 @@ bruchCache.sort((a, b) => {
         }
         planningPeople=[]; weeklyPeople=[]; weeklyLoaded={}; weeklyRegistryLoaded=[]; weeklyDirty=false; weeklyLoadedStart=''; weeklyLoadId++;
         if(weeklyPhotoUrl){URL.revokeObjectURL(weeklyPhotoUrl);weeklyPhotoUrl='';}
-        if(weeklyPlanNotificationUnsubscribe){
-          weeklyPlanNotificationUnsubscribe();
-          weeklyPlanNotificationUnsubscribe = null;
-        }
         announcementNotificationReady = false;
         knownAnnouncementIds.clear();
         if(taskUnsubscribe){
