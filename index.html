@@ -995,6 +995,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
           <button class="navBtn" data-view="viewDocuments" type="button"><i data-lucide="scan-line" aria-hidden="true"></i><span>Lieferanten</span></button>
           <button class="navBtn" data-view="viewSickLeave" type="button"><i data-lucide="heart-pulse" aria-hidden="true"></i><span>Krankmeldung</span></button>
           <button class="navBtn" data-view="viewHaccp" type="button"><i data-lucide="clipboard-check" aria-hidden="true"></i><span>HACCP <span id="haccpNavBadge" class="urgentBadge hidden">0</span></span></button>
+          <button class="navBtn hiddenByModule" data-view="viewKiTelefon" type="button"><i data-lucide="phone" aria-hidden="true"></i><span>KI Telefon</span></button>
           <button class="navBtn" data-view="viewOrders" type="button"><i data-lucide="notebook-tabs" aria-hidden="true"></i><span>Bestellung <span id="customerOrderNavBadge" class="urgentBadge hidden">0</span></span></button>
           <button class="navBtn" data-view="viewDailyMenu" type="button"><i data-lucide="notebook-pen" aria-hidden="true"></i><span>Tageskarte</span></button>
           <button class="navBtn" data-view="viewRestaurantMenu" type="button"><i data-lucide="utensils" aria-hidden="true"></i><span>Speisekarte</span></button>
@@ -1036,6 +1037,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
               <button class="dashboardApp" data-dashboard-view="viewDocuments" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16M7 9h10M7 15h10"/></svg></span><span>Lieferanten</span></button>
               <button class="dashboardApp" data-dashboard-view="viewSickLeave" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/><path d="M3 12h5l2-3 3 6 2-3h6"/></svg></span><span>Krankmeldung <span id="sickUnreadBadge" class="urgentBadge hidden">0 Wichtig</span></span></button>
               <button class="dashboardApp" data-dashboard-view="viewHaccp" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="4" width="16" height="18" rx="2"/><path d="M9 4V2h6v2M8 14l3 3 5-6"/></svg></span><span>HACCP <span id="haccpDashboardBadge" class="urgentBadge hidden">0 Offen</span></span></button>
+              <button class="dashboardApp hiddenByModule" data-dashboard-view="viewKiTelefon" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 3a2 2 0 0 1-.6 2l-1.3 1.3a16 16 0 0 0 6.3 6.3l1.3-1.3a2 2 0 0 1 2-.6l3 .5a2 2 0 0 1 1.7 2Z"/></svg></span><span>KI Telefon</span></button>
               <button class="dashboardApp" data-dashboard-view="viewOrders" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 11h6M9 15h4M2 7h3M2 12h3M2 17h3"/></svg></span><span>Bestellung <span id="customerOrderDashboardBadge" class="urgentBadge hidden">0</span></span></button>
               <button class="dashboardApp" data-dashboard-view="viewDailyMenu" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span><span>Tageskarte</span></button>
               <button class="dashboardApp" data-dashboard-view="viewRestaurantMenu" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M17 21V3c-4 3-4 8 0 10h3V3"/></svg></span><span>Speisekarte</span></button>
@@ -1934,6 +1936,13 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
             <div class="item tiny muted" style="margin-top:14px">Alle Preisangaben in €. Allergene und Zusatzstoffe entsprechen der aktuellen To-Go-Karte.</div>
           </section>
 
+          <section id="viewKiTelefon" class="view card hidden">
+            <h2 class="sectionTitle">KI Telefonassistent</h2>
+            <div class="sectionSub">Telefonbestellungen & Reservierungen</div>
+            <div class="item" style="margin-bottom:14px"><strong>Reservierungen PRM</strong><div class="tiny muted" style="margin:8px 0">Bestehenden Google Kalender öffnen. Anmeldung und Kalenderfreigabe erforderlich. Noch keine automatische Synchronisierung.</div><a href="https://calendar.google.com/calendar/u/0/r" target="_blank" rel="noopener noreferrer">Google Kalender öffnen ↗</a></div>
+            <div class="item" style="margin-bottom:14px"><strong>Telefonbestellungen – Abholung</strong><div class="tiny muted" style="margin:8px 0">Noch nicht verbunden. Der Anbieter des bestehenden KI-Telefons muss zuerst ermittelt und die sichere Schnittstelle eingerichtet werden.</div><span class="pill warn">Nicht verbunden</span></div>
+            <div class="item"><strong>Geplanter Ablauf</strong><div class="tiny muted" style="margin-top:8px">Neue Bestellung → Annahme durch Mitarbeiter → In Vorbereitung → Abholbereit. Keine automatischen Bestätigungen, solange die Verbindung nicht eingerichtet ist.</div></div>
+          </section>
           <section id="viewOrders" class="view card hidden">
             <div class="row" style="margin-bottom:16px">
               <div>
