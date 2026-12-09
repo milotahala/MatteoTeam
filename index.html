@@ -992,7 +992,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
           <button class="navBtn" data-view="viewAnnouncements" type="button"><i data-lucide="bell" aria-hidden="true"></i><span>Mitteilungen</span></button>
           <button class="navBtn" data-view="viewTasks" type="button"><i data-lucide="list-checks" aria-hidden="true"></i><span>Aufgaben <span id="taskNavBadge" class="urgentBadge hidden">0</span></span></button>
           <button class="navBtn" data-view="viewDailyClosing" type="button"><i data-lucide="clipboard-check" aria-hidden="true"></i><span>Tagesabschluss</span></button>
-          <button class="navBtn" data-view="viewDocuments" type="button"><i data-lucide="scan-line" aria-hidden="true"></i><span>Lieferanten</span></button>
+          <button class="hiddenByModule navBtn" data-view="viewDocuments" type="button"><i data-lucide="scan-line" aria-hidden="true"></i><span>Lieferanten</span></button>
           <button class="navBtn" data-view="viewSickLeave" type="button"><i data-lucide="heart-pulse" aria-hidden="true"></i><span>Krankmeldung</span></button>
           <button class="navBtn" data-view="viewHaccp" type="button"><i data-lucide="clipboard-check" aria-hidden="true"></i><span>HACCP <span id="haccpNavBadge" class="urgentBadge hidden">0</span></span></button>
           <button class="navBtn hiddenByModule" data-view="viewKiTelefon" type="button"><i data-lucide="phone" aria-hidden="true"></i><span>KI Telefon</span></button>
@@ -1034,7 +1034,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
               <button class="dashboardApp" data-dashboard-view="viewAnnouncements" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg></span><span>Mitteilungen <span id="announcementUnreadBadge" class="noticeBadge hidden">0</span></span></button>
               <button class="dashboardApp" data-dashboard-view="viewTasks" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="m3 6 2 2 3-3M12 7h9M3 13l2 2 3-3M12 14h9M3 20l2 2 3-3M12 21h9"/></svg></span><span>Aufgaben <span id="taskDashboardBadge" class="urgentBadge hidden">0 Offen</span></span></button>
               <button class="dashboardApp" data-dashboard-view="viewDailyClosing" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="4" width="16" height="18" rx="2"/><path d="M9 4V2h6v2M8 14l3 3 5-6"/></svg></span><span>Tagesabschluss</span></button>
-              <button class="dashboardApp" data-dashboard-view="viewDocuments" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16M7 9h10M7 15h10"/></svg></span><span>Lieferanten</span></button>
+              <button class="hiddenByModule dashboardApp" data-dashboard-view="viewDocuments" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16M7 9h10M7 15h10"/></svg></span><span>Lieferanten</span></button>
               <button class="dashboardApp" data-dashboard-view="viewSickLeave" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/><path d="M3 12h5l2-3 3 6 2-3h6"/></svg></span><span>Krankmeldung <span id="sickUnreadBadge" class="urgentBadge hidden">0 Wichtig</span></span></button>
               <button class="dashboardApp" data-dashboard-view="viewHaccp" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="4" width="16" height="18" rx="2"/><path d="M9 4V2h6v2M8 14l3 3 5-6"/></svg></span><span>HACCP <span id="haccpDashboardBadge" class="urgentBadge hidden">0 Offen</span></span></button>
               <button class="dashboardApp hiddenByModule" data-dashboard-view="viewKiTelefon" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 3a2 2 0 0 1-.6 2l-1.3 1.3a16 16 0 0 0 6.3 6.3l1.3-1.3a2 2 0 0 1 2-.6l3 .5a2 2 0 0 1 1.7 2Z"/></svg></span><span>KI Telefon</span></button>
@@ -2620,6 +2620,8 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
     ]);
 
     function canAccessModule(id){
+      // Temporarily hide Lieferanten without deleting data or functionality.
+      if(id === "viewDocuments") return false;
       return Boolean(currentProfile) && (isSuperAdmin() || STAFF_MODULE_VIEWS.has(id));
     }
 
