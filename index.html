@@ -4502,7 +4502,7 @@ ${lastHoursPayload.details.join("\n")}`;
         ["getraenkeKuehlschrank","Service – Getränkekühlschrank","Soll: +2 bis +8 °C",2,8],
         ["bierfass","Keller – Bierfass-Kühlschrank","Soll: +2 bis +8 °C",2,8]
       ],cleaning:[
-        ["tische","Tische und Stühle sauber"],["kaffeemaschine","Kaffeemaschine gereinigt"],
+        ["tische","Tische und Stühle sauber"],["kaffeemaschine","Kaffeemaschine gereinigt"],["eismaschine","Eismaschine sauber"],
         ["theke","Theke/Servicebereich sauber"],["serviceBoden","Boden im Gästebereich sauber"],
         ["kartenTabletts","Speisekarten und Tabletts sauber"],["abfallService","Abfall geleert und Bereich ordentlich"]
       ]}
@@ -4806,20 +4806,22 @@ ${lastHoursPayload.details.join("\n")}`;
       const shortNames={tkFisch:"TK Fisch",tkFleisch:"TK Fleisch",tkGemuese:"TK Gemüse",kuehlhaus:"Kühlhaus",kuehlschrank1:"Kühlschrank 1",kuehlschrank2:"Kühlschrank 2",meeresfruechte:"Meeresfrüchte",grossesKuehlhaus:"Kühlhaus groß",saladette:"Saladette",tageskuehlschrank:"Tageskühlschrank",fleischKuehlschrank:"Fleisch/Geflügel",kellerKuehlhaus:"Keller Kühlhaus",bierfass:"Bierfass",getraenkeKuehlschrank:"Getränkekühlschrank"};
       const compact = sectionKey === "kitchen";
       const pizzaCleaning = sectionKey === "pizza";
+      const serviceCleaning = sectionKey === "service";
       if(compact) Object.assign(shortNames,{kuehlschrank1:"Kühlschr. 1",kuehlschrank2:"Kühlschr. 2",meeresfruechte:"Meeresfr."});
       const deviceWidth=(194-14-17-26-29)/definition.devices.length;
-      const widths=compact?[12,16,16,16,15,15,15,15,16,33,25]:pizzaCleaning?[12,18,18,19,19,18,16,10,10,28,26]:[14,...definition.devices.map(()=>deviceWidth),17,26,29];
+      const widths=compact?[12,16,16,16,15,15,15,15,16,33,25]:pizzaCleaning?[12,18,18,19,19,18,16,10,10,28,26]:serviceCleaning?[14,30,26,19,24,24,30,27]:[14,...definition.devices.map(()=>deviceWidth),17,26,29];
       const details=[];
       const fontSize=8;
       const padding=compact?0.65:0.9;
       doc.setFont("helvetica","normal");
       doc.setFontSize(fontSize);
-      const header=["Datum",...definition.devices.map(([key])=>`${shortNames[key]||key}\n°C / sauber`),"Reinigung\nerledigt",...(pizzaCleaning?["Boden","WC"]:[]),"Kontrolliert von","Bemerkung"];
+      const header=["Datum",...definition.devices.map(([key])=>`${shortNames[key]||key}\n°C / sauber`),"Reinigung\nerledigt",...(pizzaCleaning?["Boden","WC"]:serviceCleaning?["Kaffee-\nmaschine","Eis-\nmaschine"]:[]),"Kontrolliert von","Bemerkung"];
       const body=rows.map(row=>{
         const section=row[sectionKey]||{};
         const hasEntry=Boolean(section.completedByName||section.note||Object.keys(section.temperatures||{}).length||Object.keys(section.cleaning||{}).length);
-        const cleanCount=definition.cleaning.filter(([key])=>section.cleaning?.[key]===true).length;
-        const cleaningText=hasEntry?`${cleanCount}/${definition.cleaning.length}${cleanCount===definition.cleaning.length?" OK":""}`:"";
+        const reportCleaning=definition.cleaning.filter(([key])=>!(serviceCleaning&&key==="eismaschine"&&section.complete===true&&!Object.prototype.hasOwnProperty.call(section.cleaning||{},key)));
+        const cleanCount=reportCleaning.filter(([key])=>section.cleaning?.[key]===true).length;
+        const cleaningText=hasEntry?`${cleanCount}/${reportCleaning.length}${cleanCount===reportCleaning.length?" OK":""}`:"";
         const date=row.id.slice(8,10)+"."+row.id.slice(5,7)+".";
         const deviations=haccpDeviations(sectionKey,section);
         const affected=new Set(deviations.map(([key])=>key));
@@ -4828,7 +4830,7 @@ ${lastHoursPayload.details.join("\n")}`;
           return safe(item.value)!==""?`${item.value}${compact?(affected.has(key)?"*":""):"°"} / ${item.clean===true?"OK":"–"}`:"";
         });
         const cleaningStatus=key=>section.cleaning?.[key]===true?"OK":section.cleaning?.[key]===false?"Offen":"";
-        const cells=[date,...devices,cleaningText,...(pizzaCleaning?[cleaningStatus("pizzaOfenBereich"),cleaningStatus("toiletten")]:[]),section.completedByName||"",[section.note,...(!compact&&deviations.length?[`Abweichung: ${deviations.map(([key])=>shortNames[key]||key).join(", ")}`]:[]),section.correctiveAction && `Maßnahme: ${section.correctiveAction}`].filter(Boolean).join("\n")];
+        const cells=[date,...devices,cleaningText,...(pizzaCleaning?[cleaningStatus("pizzaOfenBereich"),cleaningStatus("toiletten")]:serviceCleaning?[cleaningStatus("kaffeemaschine"),cleaningStatus("eismaschine")]:[]),section.completedByName||"",[section.note,...(!compact&&deviations.length?[`Abweichung: ${deviations.map(([key])=>shortNames[key]||key).join(", ")}`]:[]),section.correctiveAction && `Maßnahme: ${section.correctiveAction}`].filter(Boolean).join("\n")];
         if(!compact) return cells;
         const overflow=[];
         const fitted=cells.map((cell,index)=>{
