@@ -59,8 +59,9 @@
       border:1px solid var(--line);
       border-radius:20px;
       box-shadow:var(--shadow);
-      backdrop-filter:blur(14px);
-      -webkit-backdrop-filter:blur(14px);
+      /* Opaque cards do not need expensive backdrop blur. */
+      backdrop-filter:none;
+      -webkit-backdrop-filter:none;
     }
     .authWrap{
       max-width:980px;
@@ -7568,16 +7569,10 @@ bruchCache.sort((a, b) => {
       startTableAssignments();
       startCustomerOrders();
       populateTaskAssignees();
-      await loadInventory();
-      await loadSupplierOrders();
-      await buildWeeklyTable();
-      await loadWeekly();
-      await loadUrlaub();
+      // Independent reads can run concurrently; the weekly table already calls loadWeekly().
+      await Promise.all([loadInventory(), loadSupplierOrders(), buildWeeklyTable(), loadUrlaub()]);
       startVacationNotifications();
-      await loadBruch();
-      await loadRecipes();
-      await loadRestaurantMenu();
-      await loadToGoMenu();
+      await Promise.all([loadBruch(), loadRecipes(), loadRestaurantMenu(), loadToGoMenu()]);
       activeOrderCategory = "Alle";
       renderOrderMenu();
       await loadOrders();
@@ -7585,9 +7580,7 @@ bruchCache.sort((a, b) => {
       startAnnouncementChat();
       startWeeklyPlanNotifications();
       startTasks();
-      await loadDocuments();
-      await loadSickLeave();
-      await loadWorkplaceConfig();
+      await Promise.all([loadDocuments(), loadSickLeave(), loadWorkplaceConfig()]);
       await loadTimeClock();
       await loadTimeClockMonth();
       startActiveTimeClockMonitor();
@@ -8145,6 +8138,7 @@ bruchCache.sort((a, b) => {
           vacationNotificationUnsubscribe();
           vacationNotificationUnsubscribe = null;
         }
+        if(orderUnsubscribe){ orderUnsubscribe(); orderUnsubscribe = null; }
         if(customerOrderUnsubscribe){ customerOrderUnsubscribe(); customerOrderUnsubscribe = null; }
         if(tableAssignmentUnsubscribe){ tableAssignmentUnsubscribe(); tableAssignmentUnsubscribe = null; }
         if(customerOrderTimer){ clearInterval(customerOrderTimer); customerOrderTimer = null; }
@@ -8173,7 +8167,7 @@ bruchCache.sort((a, b) => {
         showMsg("Init Fehler: " + err.message);
       }
     });
-    window.dbg = { auth, db };
+    // Do not expose authenticated service handles on the global window.
   </script>
 </body>
 </html>
