@@ -7717,10 +7717,10 @@ bruchCache.sort((a, b) => {
       if(!Recognition){$("chefVoiceStatus").textContent="Mikrofon nicht unterstützt. Nutze die Diktierfunktion der Tastatur. / Përdor mikrofonin e tastierës."; $("chefQuestion").focus();return}
       if(!confirm("Die Spracherkennung kann deine Frage an den Sprachdienst des Browsers senden. Keine vertraulichen Daten diktieren. Fortfahren? / Vazhdo me mikrofonin?"))return;
       const rec=new Recognition(), uid=auth.currentUser.uid;chefRecognition=rec;
-      rec.lang=$("chefLang").value;rec.interimResults=false;rec.continuous=false;
+      rec.lang=$("chefLang").value;rec.interimResults=false;rec.continuous=false;rec.maxAlternatives=5;
       const valid=()=>chefRecognition===rec&&isSuperAdmin()&&auth.currentUser?.uid===uid&&!$("viewChefKi").classList.contains("hidden");
       rec.onstart=()=>{if(valid())$("chefVoiceStatus").textContent="Ich höre zu … / Po dëgjoj …";};
-      rec.onresult=e=>{if(!valid())return;const t=e.results[0][0].transcript.slice(0,240);$("chefQuestion").value=t;askChef(t);};
+      rec.onresult=e=>{if(!valid())return;const alternatives=Array.from(e.results[0]);const normalize=t=>t.toLowerCase().replace(/[^a-z]/g,"");const exact=alternatives.find(x=>/haccp|hacecp|haccpe|haaccp/.test(normalize(x.transcript)));const t=(exact||alternatives[0]).transcript.slice(0,240);$("chefQuestion").value=t;$("chefVoiceStatus").textContent="Bitte Text prüfen und Fragen drücken. / Kontrollo tekstin dhe shtyp Fragen.";};
       rec.onerror=()=>{if(valid())$("chefVoiceStatus").textContent="Spracherkennung fehlgeschlagen. Bitte Tastatur-Diktat versuchen. / Provo diktimin e tastierës.";};
       rec.onend=()=>{if(chefRecognition===rec){chefRecognition=null;if($("chefVoiceStatus").textContent==="Ich höre zu … / Po dëgjoj …")$("chefVoiceStatus").textContent="";}};
       try{rec.start()}catch{chefRecognition=null;$("chefVoiceStatus").textContent="Mikrofon nicht verfügbar.";}
@@ -7743,7 +7743,7 @@ bruchCache.sort((a, b) => {
       output.textContent=say("Daten werden geladen …","Duke lexuar të dhënat …");
       try{
         let answer;
-        if(/haccp/.test(q)){
+        if(/haccp|hacecp|ha\s*(?:a\s*)?c\s*c\s*p|hygiene|hygienekontroll|higjien|temperatur|temperaturat/.test(q)){
           const snap=await readHaccpDay(date), data=snap.exists()?snap.data():{};
           const entries=Object.entries(HACCP_SECTIONS).map(([key,def])=>[def.label||def.title||key,haccpSectionDone(data[key])]);
           answer=say("Heute sind folgende HACCP-Kontrollen dokumentiert: ","Sot janë dokumentuar këto kontrolle HACCP: ")+entries.filter(e=>e[1]).length+"/"+entries.length+"\n"+list(entries.map(([n,d])=>n+": "+(d?say("Erledigt","Përfunduar"):say("Offen","Hapur"))));
