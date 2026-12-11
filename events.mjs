@@ -14,25 +14,70 @@ export function setupEvents({canUse,owner}){
  const load=()=>{try{const rows=JSON.parse(localStorage.getItem(storage())||"[]");return Array.isArray(rows)?rows:[];}catch{return [];}};
  const save=()=>localStorage.setItem(storage(),JSON.stringify(notes));
  const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+ const shortDate=new Intl.DateTimeFormat("de-DE",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"Europe/Berlin"});
+ const style=document.createElement("style");
+ style.textContent=`
+ #viewEvents .ev-heading{font-size:13px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;opacity:.8;margin:18px 0 2px}
+ #viewEvents .ev-card{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;padding:14px;border:1px solid #8885;border-left:3px solid var(--ev-accent);border-radius:16px;background:#8881;align-items:start}
+ #viewEvents .ev-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--ev-tint);font-size:23px}
+ #viewEvents .ev-content{display:grid;gap:6px;min-width:0}
+ #viewEvents .ev-title{font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+ #viewEvents .ev-meta{font-size:13px;line-height:1.4;opacity:.85}
+ #viewEvents .ev-tag{font-size:11px;font-weight:750;letter-spacing:.04em;text-transform:uppercase;color:var(--ev-ink)}
+ #viewEvents .ev-source{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:5px 11px;border:1px solid #8887;border-radius:9px;color:inherit;text-decoration:none;font-size:12px;font-weight:650;width:max-content;max-width:100%}
+ #viewEvents .ev-source:hover{background:#8883}
+ #viewEvents .ev-tools{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+ #viewEvents .ev-nav{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin:12px 0}
+ #viewEvents .ev-nav button{min-width:0;padding:9px 5px;font-size:12px;min-height:38px;white-space:normal}
+ #viewEvents #evWeek{display:block;font-size:15px;text-align:center;padding:5px}
+ #viewEvents #evStatus{font-size:12px;line-height:1.5;opacity:.82}
+ #viewEvents .ev-calendars a{color:inherit;text-decoration:none;border:1px solid #8885;border-radius:10px;padding:10px;font-size:13px}
+ #viewEvents .ev-empty{font-size:14px;opacity:.8;padding:14px;border:1px dashed #8885;border-radius:12px}
+ `;
+ document.head.append(style);
+ function category(e){
+  if(/fortuna/i.test(e.title))return ["Fortuna Düsseldorf","⚽","#c83c52","#c83c5228","#ef9ba8"];
+  if(/weihnachtsmarkt/i.test(e.title)||e.category==="Markt")return ["Markt","🎄","#479b78","#479b7828","#86c9a9"];
+  if(e.category==="Konzert")return ["Konzert","🎤","#9364ce","#9364ce28","#cdb1f1"];
+  if(e.category==="Messe")return ["Messe","🏢","#538ecb","#538ecb28","#a1c9f3"];
+  if(e.category==="Sport")return ["Sport","🏆","#c83c52","#c83c5228","#ef9ba8"];
+  if(e.where==="Nordrhein-Westfalen")return ["Feiertag","📅","#c79549","#c7954928","#e9c78e"];
+  return [e.category||"Event","🎉","#c79549","#c7954928","#e9c78e"];
+ }
+ function card(e,period){
+  const [label,emoji,accent,tint,ink]=category(e), article=node("article");article.className="ev-card";
+  article.style.setProperty("--ev-accent",accent);article.style.setProperty("--ev-tint",tint);article.style.setProperty("--ev-ink",ink);
+  const icon=node("span",emoji);icon.className="ev-icon";icon.setAttribute("aria-hidden","true");
+  const content=node("div");content.className="ev-content";
+  const tag=node("span",label);tag.className="ev-tag";
+  const title=node("strong",e.title);title.className="ev-title";
+  const when=node("div",period||dayFmt.format(date(e.date)));when.className="ev-meta";
+  content.append(tag,title,when);
+  if(e.where){const place=node("div",e.where);place.className="ev-meta";content.append(place);}
+  const tools=node("div");tools.className="ev-tools";
+  try{const u=new URL(e.source);if(["https:","http:"].includes(u.protocol)){const link=node("a","Quelle ↗");link.className="ev-source";link.href=u.href;link.target="_blank";link.rel="noopener noreferrer";tools.append(link);}}catch{}
+  if(e.manual){const del=node("button","Löschen");del.type="button";del.className="ev-source ghost";del.onclick=()=>{if(!canUse()||!confirm("Eintrag löschen?"))return;notes=notes.filter(x=>x.id!==e.id);try{save();render();}catch{status.textContent="Speichern nicht möglich.";}};tools.append(del);}
+  content.append(tools);
+  const detail=node("small",e.manual?"Manuell eingetragen · nicht automatisch verifiziert":e.label||"");detail.className="ev-meta";content.append(detail);
+  article.append(icon,content);return article;
+ }
  function render(){
   if(!canUse())return;
-  el("evWeek").textContent=start+" – "+add(start,6);
+  el("evWeek").textContent=shortDate.format(date(start))+" – "+shortDate.format(date(add(start,6)));
   out.replaceChildren();
-  for(let i=0;i<7;i++){
-   const k=add(start,i), events=[...automatic,...notes].filter(e=>e.date===k);
-   if(!events.length)continue;
-   const card=node("article");card.style.cssText="border:1px solid #8886;border-radius:14px;padding:12px;display:grid;gap:8px";
-   const h=node("strong",dayFmt.format(date(k)));h.style.color="inherit";card.append(h);
-   for(const e of events){
-    const row=node("div");row.style.cssText="border-top:1px solid #8884;padding-top:8px";
-    row.append(node("strong",(e.category?e.category+" · ":"")+e.title),node("div",e.where||""),node("small",e.manual?"Manuell eingetragen · nicht automatisch verifiziert":e.label||"Quelle"));
-    try{const u=new URL(e.source);if(u.protocol==="https:"||u.protocol==="http:"){const a=node("a"," · Quelle");a.href=u.href;a.style.cssText="color:inherit;text-decoration:underline";a.target="_blank";a.rel="noopener noreferrer";row.append(a);}}catch{}
-    if(e.manual){const b=node("button","Löschen");b.type="button";b.className="ghost";b.onclick=()=>{if(!canUse()||!confirm("Eintrag löschen?"))return;notes=notes.filter(x=>x.id!==e.id);try{save();render();}catch{status.textContent="Speichern nicht möglich.";}};row.append(b);}
-    card.append(row);
-   }
-   out.append(card);
+  const events=[...automatic,...notes].filter(e=>e.date>=start&&e.date<=add(start,6)).sort((a,b)=>a.date.localeCompare(b.date));
+  const market=events.filter(e=>!e.manual&&e.title==="Düsseldorfer Weihnachtsmarkt");
+  if(market.length){
+   const h=node("h3","Laufende Highlights");h.className="ev-heading";out.append(h);
+   const period=market.length===7?"Diese Woche täglich":market.map(e=>dayFmt.format(date(e.date))).join(" · ");
+   out.append(card(market[0],period));
   }
-  if(!out.children.length)out.append(node("p","Keine Veranstaltungen in den bisher geladenen Daten. Offizielle Kalender beachten."));
+  const singles=events.filter(e=>!market.includes(e));
+  const football=singles.filter(e=>/fortuna/i.test(e.title));
+  if(football.length){const h=node("h3","Fortuna · Spiele");h.className="ev-heading";out.append(h);football.forEach(e=>out.append(card(e)));}
+  const others=singles.filter(e=>!football.includes(e));
+  if(others.length){const h=node("h3","Weitere Termine");h.className="ev-heading";out.append(h);others.forEach(e=>out.append(card(e)));}
+  if(!events.length){const empty=node("p","Keine Veranstaltungen in den bisher geladenen Daten. Offizielle Kalender beachten.");empty.className="ev-empty";out.append(empty);}
  }
  async function refresh(){
   if(!canUse())return;
