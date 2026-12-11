@@ -95,9 +95,16 @@ export function setupEvents({canUse,owner}){
    const k=key(dt);if(k<week||k>end||seen.has(m.matchID))continue;seen.add(m.matchID);
    automatic.push({date:k,title:m.team1.teamName+" – "+(m.team2?.teamName||"Gegner offen"),where:clock.format(dt)+" Uhr · "+(home?"Heimspiel":"Auswärtsspiel"),source:"https://www.f95.de/",label:"OpenLigaDB · Termin offiziell gegenprüfen",impact:2});
   }}
+  // Officially dated fixtures remain visible if the community API is unavailable.
+  const officialFixtures=[
+   {date:"2026-12-11",title:"Viktoria Köln – Fortuna Düsseldorf",where:"19:00 Uhr · Auswärtsspiel",source:"https://www.fussball.de/mannschaft/fortuna-duesseldorf-fortuna-duesseldorf-niederrhein/-/saison/2627/team-id/011MI8V6DO000000VTVG0001VTR8C1K7",label:"DFB / FUSSBALL.DE · gespeicherter Termin"},
+   {date:"2026-12-20",title:"Fortuna Düsseldorf – Rot-Weiss Essen",where:"19:30 Uhr · Heimspiel · MERKUR SPIEL-ARENA",source:"https://www.dfb.de/news/spieltage-16-bis-20-zeitgenau-terminiert/",label:"DFB · gespeicherter offizieller Termin"}
+  ];
+  let fallback=0;
+  for(const f of officialFixtures){if(f.date<week||f.date>end||automatic.some(e=>e.date===f.date&&/fortuna/i.test(e.title)))continue;automatic.push(f);fallback++;}
   if(result[3].status==="fulfilled")for(const h of result[3].value){for(let k=week;k<=end;k=add(k,1))if(k>=h.startDate&&k<=h.endDate)automatic.push({date:k,title:h.name?.find(n=>n.language==="DE")?.text||h.name?.[0]?.text||"Feiertag",where:"Nordrhein-Westfalen",source:"https://www.openholidaysapi.org/de/",label:"OpenHolidays · Feiertagsdaten",impact:1});}
   for(let k=week;k<=end;k=add(k,1))if(k>="2026-11-19"&&k<="2026-12-30"&&k!=="2026-11-22"&&k!=="2026-12-25")automatic.push({date:k,title:"Düsseldorfer Weihnachtsmarkt",where:"Innenstadt / Altstadt",source:"https://www.visitduesseldorf.de/erleben/veranstaltungen/weihnachtsmarkt-duesseldorf",label:"Offizieller Veranstaltungskalender · Saison 2026",impact:1});
-  status.textContent="Fußball: "+football+"/3 Ligaquellen geladen · Feiertage: "+(result[3].status==="fulfilled"?"geladen":"nicht verfügbar")+" · Konzerte, Messen und weitere Events: offizielle Kalender prüfen.";
+  status.textContent="Fußball: "+(football?"Ligaquellen geladen ("+football+"/3)":"Live-Daten nicht erreichbar")+(fallback?" · "+fallback+" gespeicherte offizielle Termine":"")+" · Feiertage: "+(result[3].status==="fulfilled"?"geladen":"nicht verfügbar")+" · Konzerte, Messen und weitere Events: offizielle Kalender prüfen.";
   render();
  }
  el("evPrev").onclick=()=>{start=add(start,-7);refresh();};el("evNext").onclick=()=>{start=add(start,7);refresh();};el("evRefresh").onclick=refresh;
