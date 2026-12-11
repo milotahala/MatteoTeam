@@ -4973,7 +4973,7 @@ ${lastHoursPayload.details.join("\n")}`;
     }
 
     async function loadUrlaub(){
-      const qs = await getDocs(collection(db, "vacationRequests"));
+      const qs = await getDocs(isAdmin() ? collection(db, "vacationRequests") : query(collection(db, "vacationRequests"), where("staffId", "==", currentUser.uid)));
       urlaubCache = qs.docs.map(d => ({ id:d.id, ...d.data() })).sort((a,b)=>{
         const aa = a.from || "";
         const bb = b.from || "";
