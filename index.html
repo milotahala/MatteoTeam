@@ -1940,7 +1940,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
 
           <section id="viewChefKi" class="view card hidden">
             <h2 class="sectionTitle">Matteo Chef KI</h2><div class="sectionSub">Restaurant-Assistent · Nur SuperAdmin · Lokale Datenabfragen</div>
-            <div class="item"><strong>Hallo! Wie kann ich dir helfen?</strong><p class="tiny muted">Deutsch / Shqip · Nur Lesen · Keine externe KI-API</p>
+            <div class="item" style="border-radius:20px"><strong>✦ Hallo! Wie kann ich dir helfen?</strong><p class="tiny muted">Deutsch / Shqip · Nur Lesen · Keine externe KI-API</p><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><label for="chefLang">Sprache / Gjuha</label><select id="chefLang" class="input" style="width:auto"><option value="de-DE">Deutsch</option><option value="sq-AL">Shqip</option></select><label><input id="chefAutoSpeak" type="checkbox"/> Antwort vorlesen / Lexo me zë</label></div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0">
             <button class="btn" type="button" data-chef-question="Ist HACCP heute fertig?">HACCP heute</button>
 <button class="btn" type="button" data-chef-question="Wer arbeitet gerade?">Aktive Mitarbeiter</button>
@@ -1948,8 +1948,10 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
 <button class="btn" type="button" data-chef-question="Arbeitsstunden im Monat">Monatsstunden</button>
 <button class="btn" type="button" data-chef-question="Welche Aufgaben sind offen?">Aufgaben</button>
 <button class="btn" type="button" data-chef-question="Welche Bestellungen sind offen?">Bestellungen</button>
-            </div><form id="chefForm"><label for="chefQuestion">Deine Frage / Pyetja jote</label><input id="chefQuestion" class="input" maxlength="240" required placeholder="z. B. Kush po punon?"/><button class="btn" type="submit">Fragen / Pyet</button></form>
-            <div id="chefAnswer" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:16px"></div></div>
+            </div><div id="chefChat" role="log" aria-live="polite" style="display:flex;flex-direction:column;gap:12px;max-height:55vh;overflow:auto;margin:16px 0"></div>
+            <div id="chefAnswer" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>
+            <form id="chefForm" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><label for="chefQuestion" style="width:100%">Deine Frage / Pyetja jote</label><input id="chefQuestion" class="input" style="flex:1;min-width:120px;width:auto" maxlength="240" required placeholder="Stelle deine Frage…"/><button id="chefMic" class="btn" type="button" aria-label="Mikrofon">🎙️</button><button class="btn" type="submit" style="background:#8c201e;color:white">➤ Fragen</button></form>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="chefSpeak" type="button">🔊 Vorlesen</button><button class="btn" id="chefStop" type="button">■ Stop</button><button class="btn" id="chefClear" type="button">Neue Unterhaltung</button></div><p id="chefVoiceStatus" class="tiny muted" role="status"></p><p class="tiny muted">Sprachfunktionen abhängig von Browser und verfügbaren Stimmen. Keine Sprachaufnahme ohne Mikrofonfreigabe; der Browser kann einen externen Spracherkennungsdienst verwenden.</p></div>
           </section>
           <section id="viewKiTelefon" class="view card hidden">
             <h2 class="sectionTitle">KI Telefonassistent</h2>
@@ -2648,7 +2650,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
     }
 
     function openView(id){
-      chefRequestId++; $("chefAnswer").textContent=""; $("chefQuestion").value="";
+      chefReset();
       if(!canAccessModule(id)) id = "viewDashboard";
       document.querySelectorAll(".view").forEach(v => v.classList.add("hidden"));
       const view = document.getElementById(id);
@@ -7683,11 +7685,57 @@ bruchCache.sort((a, b) => {
     });
     // Chef KI: read-only, deterministic queries using existing Firebase access.
     var chefRequestId=0;
+    var chefRecognition=null, chefLastAnswer="", chefLastLang="de-DE";
+    function chefReset(){
+      chefRequestId++;
+      if(chefRecognition){const old=chefRecognition;chefRecognition=null;try{old.abort()}catch{}}
+      if("speechSynthesis" in window)window.speechSynthesis.cancel();
+      chefLastAnswer="";
+      for(const id of ["chefAnswer","chefChat","chefVoiceStatus"]) if($(id))$(id).textContent="";
+      if($("chefQuestion"))$("chefQuestion").value="";
+    }
+    function chefBubble(text,own){
+      const chat=$("chefChat"), bubble=document.createElement("div");
+      bubble.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 15px;border-radius:17px;max-width:92%;"+(own?"align-self:flex-end;background:#8c201e;color:#fff":"align-self:flex-start;border:1px solid #8886;background:#8881");
+      bubble.textContent=text;chat.append(bubble);
+      while(chat.children.length>24)chat.firstElementChild.remove();
+      chat.scrollTop=chat.scrollHeight;
+    }
+    function chefSpeak(){
+      if(!isSuperAdmin()||!auth.currentUser||$("viewChefKi").classList.contains("hidden")||!chefLastAnswer)return;
+      if(!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined"){$("chefVoiceStatus").textContent="Sprachausgabe nicht verfügbar.";return}
+      const voices=window.speechSynthesis.getVoices(), voice=voices.find(v=>v.localService&&v.lang.toLowerCase().startsWith(chefLastLang.slice(0,2)));
+      if(!voice){$("chefVoiceStatus").textContent=chefLastLang==="sq-AL"?"Nuk ka zë lokal në shqip në këtë pajisje.":"Keine lokale deutsche Stimme verfügbar.";return}
+      window.speechSynthesis.cancel();
+      const utterance=new SpeechSynthesisUtterance(chefLastAnswer);utterance.lang=voice.lang;utterance.voice=voice;
+      window.speechSynthesis.speak(utterance);
+    }
+    function chefMic(){
+      if(!isSuperAdmin()||!auth.currentUser)return;
+      if(chefRecognition){try{chefRecognition.stop()}catch{}return}
+      const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+      if(!Recognition){$("chefVoiceStatus").textContent="Mikrofon nicht unterstützt. Nutze die Diktierfunktion der Tastatur. / Përdor mikrofonin e tastierës."; $("chefQuestion").focus();return}
+      if(!confirm("Die Spracherkennung kann deine Frage an den Sprachdienst des Browsers senden. Keine vertraulichen Daten diktieren. Fortfahren? / Vazhdo me mikrofonin?"))return;
+      const rec=new Recognition(), uid=auth.currentUser.uid;chefRecognition=rec;
+      rec.lang=$("chefLang").value;rec.interimResults=false;rec.continuous=false;
+      const valid=()=>chefRecognition===rec&&isSuperAdmin()&&auth.currentUser?.uid===uid&&!$("viewChefKi").classList.contains("hidden");
+      rec.onstart=()=>{if(valid())$("chefVoiceStatus").textContent="Ich höre zu … / Po dëgjoj …";};
+      rec.onresult=e=>{if(!valid())return;const t=e.results[0][0].transcript.slice(0,240);$("chefQuestion").value=t;askChef(t);};
+      rec.onerror=()=>{if(valid())$("chefVoiceStatus").textContent="Spracherkennung fehlgeschlagen. Bitte Tastatur-Diktat versuchen. / Provo diktimin e tastierës.";};
+      rec.onend=()=>{if(chefRecognition===rec){chefRecognition=null;if($("chefVoiceStatus").textContent==="Ich höre zu … / Po dëgjoj …")$("chefVoiceStatus").textContent="";}};
+      try{rec.start()}catch{chefRecognition=null;$("chefVoiceStatus").textContent="Mikrofon nicht verfügbar.";}
+    }
+    $("chefMic").addEventListener("click",chefMic);
+    $("chefSpeak").addEventListener("click",chefSpeak);
+    $("chefStop").addEventListener("click",()=>{if("speechSynthesis" in window)window.speechSynthesis.cancel();if(chefRecognition)try{chefRecognition.stop()}catch{}});
+    $("chefClear").addEventListener("click",chefReset);
     async function askChef(question){
       if(!isSuperAdmin() || !auth.currentUser) return;
+      question=String(question||"").trim();if(!question)return;
+      chefBubble(question,true);$("chefQuestion").value="";chefLastAnswer="";
       const uid=auth.currentUser.uid, request=++chefRequestId, output=$("chefAnswer");
       const q=question.toLowerCase(), date=todayStr();
-      const sq=/kush|punon|punë|punet|orët|oret|mung|detyra|porosi|sot|muaj|produkte|haccp.*gati/.test(q);
+      const sq=$("chefLang").value==="sq-AL"||/kush|punon|punë|punet|orët|oret|mung|detyra|porosi|sot|muaj|haccp.*gati/.test(q);
       const say=(de,al)=>sq?al:de;
       const valid=()=>request===chefRequestId && isSuperAdmin() && auth.currentUser?.uid===uid && !$("viewChefKi").classList.contains("hidden");
       const rows=async(name,...filters)=>(await getDocs(query(collection(db,name),...filters))).docs.map(d=>d.data());
@@ -7698,7 +7746,7 @@ bruchCache.sort((a, b) => {
         if(/haccp/.test(q)){
           const snap=await readHaccpDay(date), data=snap.exists()?snap.data():{};
           const entries=Object.entries(HACCP_SECTIONS).map(([key,def])=>[def.label||def.title||key,haccpSectionDone(data[key])]);
-          answer=say("HACCP heute: ","HACCP sot: ")+entries.filter(e=>e[1]).length+"/"+entries.length+"\n"+list(entries.map(([n,d])=>n+": "+(d?say("Erledigt","Përfunduar"):say("Offen","Hapur"))));
+          answer=say("Heute sind folgende HACCP-Kontrollen dokumentiert: ","Sot janë dokumentuar këto kontrolle HACCP: ")+entries.filter(e=>e[1]).length+"/"+entries.length+"\n"+list(entries.map(([n,d])=>n+": "+(d?say("Erledigt","Përfunduar"):say("Offen","Hapur"))));
         }else if(/monatsstunden|arbeitsstunden|stunden.*monat|orët|oret|orë.*muaj|ore.*muaj/.test(q)){
           const month=date.slice(0,7), next=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),1), end=next.getFullYear()+"-"+String(next.getMonth()+1).padStart(2,"0")+"-01";
           const a=await rows("timeClock",where("date",">=",month+"-01"),where("date","<",end));
@@ -7715,11 +7763,11 @@ bruchCache.sort((a, b) => {
         }else if(/bestell|porosi|tisch/.test(q)){
           const a=await rows("orders");answer=say("Nicht geschlossene Bestellungen:","Porositë e pambyllura:")+"\n"+list(a.filter(x=>x.status!=="closed").map(x=>"Tisch "+(x.table||"-")+" · "+euro(x.total||0)));
         }else answer=say("Diese Frage wird noch nicht unterstützt. Wähle HACCP, Mitarbeiter, Monatsstunden, Inventar, Aufgaben oder Bestellungen.","Kjo pyetje nuk mbështetet ende. Zgjidh HACCP, punëtorët, orët mujore, inventarin, detyrat ose porositë.");
-        if(valid())output.textContent=answer;
+        if(valid()){output.textContent="";chefLastAnswer=answer;chefLastLang=sq?"sq-AL":"de-DE";chefBubble(answer,false);if($("chefAutoSpeak").checked)chefSpeak();}
       }catch(err){console.error("Chef data read failed",err);if(valid())output.textContent=say("Daten konnten nicht geladen werden. Bitte Berechtigungen und Verbindung prüfen.","Të dhënat nuk u lexuan. Kontrollo autorizimet dhe lidhjen.");}
     }
     $("chefForm").addEventListener("submit",event=>{event.preventDefault();askChef($("chefQuestion").value);});
-    document.querySelectorAll("[data-chef-question]").forEach(button=>button.addEventListener("click",()=>{$("chefQuestion").value=button.dataset.chefQuestion;askChef(button.dataset.chefQuestion);}));
+    document.querySelectorAll("[data-chef-question]").forEach(button=>button.addEventListener("click",()=>askChef(button.dataset.chefQuestion)));
     document.querySelectorAll("[data-dashboard-view]").forEach(button => {
       button.addEventListener("click", () => openView(button.dataset.dashboardView));
     });
@@ -8157,7 +8205,7 @@ bruchCache.sort((a, b) => {
 
     const resetInvoice = setupInvoice({canUse: () => Boolean(auth.currentUser && isSuperAdmin()), preparePhoto});
     onAuthStateChanged(auth, async (user)=>{
-      chefRequestId++; $("chefAnswer").textContent=""; $("chefQuestion").value="";
+      chefReset();
       resetInvoice();
       currentUser = user || null;
       if(!user){
