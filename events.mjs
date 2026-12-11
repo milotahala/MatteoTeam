@@ -7,12 +7,12 @@ const monday=k=>add(k,-((date(k).getUTCDay()+6)%7));
 const dayFmt = new Intl.DateTimeFormat("de-DE",{weekday:"long",day:"2-digit",month:"2-digit",timeZone:"Europe/Berlin"});
 const clock = new Intl.DateTimeFormat("de-DE",{hour:"2-digit",minute:"2-digit",timeZone:"Europe/Berlin"});
 async function get(url){const c=new AbortController();const t=setTimeout(()=>c.abort(),12000);try{const r=await fetch(url,{signal:c.signal});if(!r.ok)throw Error("HTTP "+r.status);const data=await r.json();if(!Array.isArray(data))throw Error("Format");return data;}finally{clearTimeout(t);}}
-export function setupEvents({canUse,owner}){
+export function setupEvents({canUse,canEdit,owner}){
  const el=id=>document.getElementById(id), out=el("evDays"), status=el("evStatus"), form=el("evForm");
  let start=monday(key(new Date())), request=0, automatic=[], notes=[];
  const storage=()=> "matteoEvents:v1:"+owner();
- const load=()=>{try{const rows=JSON.parse(localStorage.getItem(storage())||"[]");return Array.isArray(rows)?rows:[];}catch{return [];}};
- const save=()=>localStorage.setItem(storage(),JSON.stringify(notes));
+ const load=()=>{if(!canEdit())return [];try{const rows=JSON.parse(localStorage.getItem(storage())||"[]");return Array.isArray(rows)?rows:[];}catch{return [];}};
+ const save=()=>{if(!canEdit())throw Error("Keine Berechtigung");localStorage.setItem(storage(),JSON.stringify(notes));};
  const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
  const shortDate=new Intl.DateTimeFormat("de-DE",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"Europe/Berlin"});
  const style=document.createElement("style");
@@ -56,7 +56,7 @@ export function setupEvents({canUse,owner}){
   if(e.where){const place=node("div",e.where);place.className="ev-meta";content.append(place);}
   const tools=node("div");tools.className="ev-tools";
   try{const u=new URL(e.source);if(["https:","http:"].includes(u.protocol)){const link=node("a","Quelle ↗");link.className="ev-source";link.href=u.href;link.target="_blank";link.rel="noopener noreferrer";tools.append(link);}}catch{}
-  if(e.manual){const del=node("button","Löschen");del.type="button";del.className="ev-source ghost";del.onclick=()=>{if(!canUse()||!confirm("Eintrag löschen?"))return;notes=notes.filter(x=>x.id!==e.id);try{save();render();}catch{status.textContent="Speichern nicht möglich.";}};tools.append(del);}
+  if(e.manual&&canEdit()){const del=node("button","Löschen");del.type="button";del.className="ev-source ghost";del.onclick=()=>{if(!canEdit()||!confirm("Eintrag löschen?"))return;notes=notes.filter(x=>x.id!==e.id);try{save();render();}catch{status.textContent="Speichern nicht möglich.";}};tools.append(del);}
   content.append(tools);
   const detail=node("small",e.manual?"Manuell eingetragen · nicht automatisch verifiziert":e.label||"");detail.className="ev-meta";content.append(detail);
   article.append(icon,content);return article;
@@ -110,7 +110,7 @@ export function setupEvents({canUse,owner}){
   render();
  }
  el("evPrev").onclick=()=>{start=add(start,-7);refresh();};el("evNext").onclick=()=>{start=add(start,7);refresh();};el("evRefresh").onclick=refresh;
- form.onsubmit=e=>{e.preventDefault();if(!canUse())return;const f=new FormData(form);const source=String(f.get("source"));try{const u=new URL(source);if(!["https:","http:"].includes(u.protocol))throw Error();}catch{status.textContent="Bitte gültigen Quellenlink eingeben.";return;}
+ form.onsubmit=e=>{e.preventDefault();if(!canEdit())return;const f=new FormData(form);const source=String(f.get("source"));try{const u=new URL(source);if(!["https:","http:"].includes(u.protocol))throw Error();}catch{status.textContent="Bitte gültigen Quellenlink eingeben.";return;}
  notes=load();notes.push({id:crypto.randomUUID(),date:String(f.get("date")),title:String(f.get("title")),where:String(f.get("where")),source,category:String(f.get("category")||""),manual:true});try{save();form.reset();render();}catch{status.textContent="Speichern nicht möglich.";}};
- return {open(){start=monday(key(new Date()));refresh();}};
+ return {open(){if(!canUse())return;form.closest("details").hidden=!canEdit();start=monday(key(new Date()));refresh();}};
 }
