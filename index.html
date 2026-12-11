@@ -2125,7 +2125,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script type="module">
-    import {setupEvents} from "./events.mjs?v=5";
+    import {setupEvents} from "./events.mjs?v=6";
     import {setupInvoice} from "./invoice.mjs?v=38";
     import {DEPARTMENTS, normalizeName, shiftIntervals, shiftTotals, combineSectorDays, personDays, preparePhoto} from './weekly-plan.mjs';
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
@@ -2690,7 +2690,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       "viewDashboard", "viewWeekly", "viewInventory", "viewTimeClock", "viewMyHours",
       "viewAnnouncements", "viewTasks", "viewDailyClosing", "viewSickLeave",
       "viewHaccp", "viewOrders", "viewRestaurantMenu", "viewToGoMenu",
-      "viewUrlaub", "viewBruch", "viewRecipes"
+      "viewUrlaub", "viewBruch", "viewRecipes", "viewEvents"
     ]);
 
     function canAccessModule(id){
@@ -8268,7 +8268,7 @@ bruchCache.sort((a, b) => {
 
     $("btnPrint").addEventListener("click", ()=> window.print());
 
-    const eventModule = setupEvents({canUse:()=>Boolean(auth.currentUser && isSuperAdmin()), owner:()=>auth.currentUser?.uid});
+    const eventModule = setupEvents({canUse:()=>Boolean(auth.currentUser && currentProfile && canAccessModule("viewEvents")), canEdit:()=>Boolean(auth.currentUser && isSuperAdmin()), owner:()=>auth.currentUser?.uid});
     const resetInvoice = setupInvoice({canUse: () => Boolean(auth.currentUser && isSuperAdmin()), preparePhoto});
     onAuthStateChanged(auth, async (user)=>{
       chefReset();
