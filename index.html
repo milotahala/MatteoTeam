@@ -895,6 +895,31 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
     background:#24272c;
   }
 }
+
+    /* Compact manual HACCP presentation only; existing controls and storage remain unchanged. */
+    #viewHaccp #haccpSections .haccpSection{padding:12px;border-radius:16px}
+    #viewHaccp #haccpSections .haccpSection>.row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px}
+    #viewHaccp #haccpSections .haccpSection>.row>.pill{width:auto;flex:0 0 auto;margin-left:auto}
+    #viewHaccp #haccpSections .haccpDeviceGrid{display:grid;grid-template-columns:1fr;gap:0;margin-top:12px;border-top:1px solid var(--line)}
+    #viewHaccp #haccpSections .haccpDevice{display:grid;grid-template-columns:22px minmax(0,1fr) minmax(100px,132px);column-gap:8px;row-gap:4px;align-items:center;padding:11px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;min-width:0}
+    #viewHaccp .haccpDeviceIcon{grid-column:1;grid-row:1/3;width:19px;height:24px;color:var(--muted);align-self:center}
+    #viewHaccp .haccpDevice[data-temp-state="ok"] .haccpDeviceIcon,#viewHaccp .haccpDevice[data-temp-state="ok"] [data-haccp-temp]{color:#79e6a3}
+    #viewHaccp .haccpDevice[data-temp-state="warn"] .haccpDeviceIcon,#viewHaccp .haccpDevice[data-temp-state="warn"] [data-haccp-temp]{color:#ff8585}
+    #viewHaccp #haccpSections .haccpDevice>strong{grid-column:2;grid-row:1;font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+    #viewHaccp #haccpSections .haccpDevice>.tiny{grid-column:2;grid-row:2;font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+    #viewHaccp #haccpSections .haccpDeviceRow{display:contents}
+    #viewHaccp #haccpSections .haccpDeviceRow>div{grid-column:3;grid-row:1/3;min-width:0}
+    #viewHaccp #haccpSections .haccpDeviceRow>div>.label{font-size:10px;margin:0 0 3px}
+    #viewHaccp #haccpSections .haccpTemperatureInput{gap:4px}
+    #viewHaccp #haccpSections .haccpTemperatureInput .input{min-width:0;min-height:44px;padding:5px;font-size:16px;font-weight:700;text-align:center}
+    #viewHaccp #haccpSections .haccpTemperatureInput .ghost{flex:0 0 44px;min-height:44px;padding:4px;font-size:17px}
+    #viewHaccp #haccpSections .haccpDeviceRow>.haccpCheck{grid-column:2/4;grid-row:3;justify-self:start;min-height:44px;padding:4px 0;border:0;background:transparent;font-size:14px}
+    #viewHaccp #haccpDaySummary>.row{display:flex;justify-content:space-between;align-items:center;gap:6px}
+    #viewHaccp #haccpDaySummary>.row>.pill{width:auto;flex:0 0 auto;margin-left:auto}
+    #viewHaccp .haccpProgress{height:6px;background:#7775;border-radius:10px;overflow:hidden;margin-top:9px}
+    #viewHaccp .haccpProgress>span{display:block;height:100%;border-radius:10px;background:#e9be59}
+    #viewHaccp .haccpProgress.complete>span{background:#79e6a3}
+    @media(max-width:360px){#viewHaccp #haccpSections .haccpDevice{grid-template-columns:18px minmax(0,1fr) minmax(95px,115px);column-gap:5px}}
 </style>
 </head>
 <body>
@@ -4588,7 +4613,12 @@ ${lastHoursPayload.details.join("\n")}`;
         const [, key] = field.dataset.haccpTemp.split(":");
         temperatures[key] = {value:field.value};
       });
-      const message = haccpDeviationMessage(haccpDeviations(panel.dataset.haccpSection, {temperatures}));
+      const deviations = haccpDeviations(panel.dataset.haccpSection, {temperatures});
+      panel.querySelectorAll("[data-haccp-temp]").forEach(field=>{
+        const [,key]=field.dataset.haccpTemp.split(":");
+        field.closest(".haccpDevice").dataset.tempState=!validHaccpTemperature(field.value)?"empty":deviations.some(([id])=>id===key)?"warn":"ok";
+      });
+      const message = haccpDeviationMessage(deviations);
       const notice = panel.querySelector("[data-haccp-deviations]");
       notice.textContent = message;
       notice.classList.toggle("hidden", !message);
@@ -4630,13 +4660,13 @@ ${lastHoursPayload.details.join("\n")}`;
         const done=section.complete===true;
         const deviations=haccpDeviations(sectionKey,section);
         const completionLabel=($("haccpDate").value||todayStr())===todayStr()?"für heute erledigt":"für diesen Tag erledigt";
-        const devices=definition.devices.map(([key,label,target])=>`<div class="haccpDevice"><strong>${label}</strong><div class="tiny muted">${target}</div><div class="haccpDeviceRow"><div><label class="label">Temperatur °C</label><div class="haccpTemperatureInput"><input class="input" type="text" inputmode="decimal" placeholder="z. B. 4,5 oder -18" data-haccp-temp="${sectionKey}:${key}" value="${htmlEscape(section.temperatures?.[key]?.value??"")}" /><button class="ghost" type="button" data-haccp-sign aria-label="Temperatur-Vorzeichen wechseln">+/−</button></div></div><label class="haccpCheck"><input type="checkbox" data-haccp-device-clean="${sectionKey}:${key}" ${section.temperatures?.[key]?.clean===true?"checked":""}/> ✅ Sauber</label></div></div>`).join("");
+        const devices=definition.devices.map(([key,label,target])=>`<div class="haccpDevice" data-temp-state="${!validHaccpTemperature(section.temperatures?.[key]?.value)?"empty":deviations.some(([id])=>id===key)?"warn":"ok"}"><svg class="haccpDeviceIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14.5V5a3 3 0 0 1 6 0v9.5a5 5 0 1 1-6 0Z"/><path d="M12 9v8"/></svg><strong>${label}</strong><div class="tiny muted">${target}</div><div class="haccpDeviceRow"><div><label class="label">Temperatur °C</label><div class="haccpTemperatureInput"><input class="input" type="text" inputmode="decimal" placeholder="–" aria-label="Temperatur °C: ${htmlEscape(label)}" data-haccp-temp="${sectionKey}:${key}" value="${htmlEscape(section.temperatures?.[key]?.value??"")}" /><button class="ghost" type="button" data-haccp-sign aria-label="Temperatur-Vorzeichen wechseln">+/−</button></div></div><label class="haccpCheck"><input type="checkbox" data-haccp-device-clean="${sectionKey}:${key}" ${section.temperatures?.[key]?.clean===true?"checked":""}/> ✅ Sauber</label></div></div>`).join("");
         const cleaning=definition.cleaning.map(([key,label])=>`<label class="haccpCheck"><input type="checkbox" data-haccp-clean="${sectionKey}:${key}" ${section.cleaning?.[key]===true?"checked":""}/> ✅ ${label}</label>`).join("");
         const checkerField=isAdmin()? `<div class="field" style="margin-top:12px"><label class="label" for="haccp-checker-${sectionKey}">Kontrolliert von</label><input class="input" id="haccp-checker-${sectionKey}" type="text" maxlength="120" value="${htmlEscape(section.completedByName||currentProfile.name||currentUser.email)}"><div class="tiny muted">Name der Person, die die Kontrolle durchgeführt hat.</div></div>`:"";
         return `<article class="haccpSection ${done?"complete":"incomplete"}" data-haccp-section="${sectionKey}"><div class="row"><div><strong>${definition.title}</strong><div class="tiny muted">Verantwortlich: ${definition.responsibility}</div></div><span class="pill ${done?"ok":"warn"} right">${done?`✅ ${completionLabel}`:"Offen"}</span></div>${done?`<details class="haccpCompletedDetails"><summary>Kontrolle anzeigen / bearbeiten</summary>`:""}${devices?`<div class="haccpDeviceGrid">${devices}</div>`:""}<div class="haccpCleaning">${cleaning}</div><div class="pill warn ${deviations.length?"":"hidden"}" data-haccp-deviations role="status">${htmlEscape(haccpDeviationMessage(deviations))}</div><div class="field" style="margin-top:12px"><label class="label">Bemerkung / Defekt (optional)</label><textarea class="textarea" data-haccp-note="${sectionKey}" placeholder="z. B. Türdichtung beschädigt">${htmlEscape(section.note||"")}</textarea></div><div class="field"><label class="label" for="haccp-action-${sectionKey}">Korrekturmaßnahme bei Temperaturabweichung</label><textarea id="haccp-action-${sectionKey}" class="textarea" data-haccp-action="${sectionKey}" placeholder="Gerät und tatsächlich durchgeführte Maßnahme eintragen">${htmlEscape(section.correctiveAction||"")}</textarea></div>${checkerField}<div class="haccpResponsible">${section.completedByName?`Zuletzt kontrolliert von <strong>${htmlEscape(section.completedByName)}</strong> · ${htmlEscape(taskDate(section.completedAt))}`:"Noch nicht bestätigt."}</div><button class="btn" type="button" data-haccp-confirm="${sectionKey}" style="margin-top:12px;width:100%">${done?"Kontrolle erneut speichern":"Kontrolle bestätigen"}</button>${done?"</details>":""}</article>`;
       }).join(""):`<div class="item muted">Deinem Mitarbeiterbereich ist noch keine HACCP-Verantwortung zugeordnet. Bitte Admin informieren.</div>`;
       const allDone=Object.keys(HACCP_SECTIONS).filter(key=>haccpSectionDone(data[key])).length;
-      $("haccpDaySummary").innerHTML=`<div class="row"><strong>Tagesstatus</strong><span class="pill ${allDone===3?"ok":"warn"} right">${allDone}/3 komplett</span></div><div class="tiny muted" style="margin-top:6px">Küche, Pizza/Keller und Service müssen täglich vollständig bestätigt werden.</div>`;
+      $("haccpDaySummary").innerHTML=`<div class="row"><strong>Tagesstatus</strong><span class="pill ${allDone===3?"ok":"warn"} right">${allDone}/3 komplett</span></div><div class="haccpProgress ${allDone===3?"complete":""}" role="progressbar" aria-label="Tagesstatus" aria-valuemin="0" aria-valuemax="3" aria-valuenow="${allDone}"><span style="width:${allDone/3*100}%"></span></div><div class="tiny muted" style="margin-top:6px">Küche, Pizza/Keller und Service müssen täglich vollständig bestätigt werden.</div>`;
     }
 
     function collectHaccpSection(sectionKey){
