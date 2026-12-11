@@ -23,16 +23,19 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
     }
     match /approvedStaff/{uid} {
-      allow read, write: if owner();
+      allow get: if owner() || self(uid);
+      allow list, write: if owner();
     }
-    // Existing UI reads full profiles. Separate public staff directory and wages in phase 2.
+    match /staffWages/{uid} {
+      allow read: if admin() || (staff() && self(uid));
+      allow write: if owner();
+    }
+    // Legacy hourlyRate must be migrated and removed before activation.
     match /users/{uid} {
       allow read: if staff();
-      allow create: if owner() || (admin() && request.resource.data.role == 'staff');
-      allow update: if owner()
-        || (admin() && resource.data.role == 'staff' && request.resource.data.role == 'staff'
-            && request.resource.data.uid == resource.data.uid)
-        || (staff() && self(uid) && changedOnly(['mustChangePassword','passwordChangedAt','hiddenWaiterIds']));
+      allow create: if owner() && !request.resource.data.keys().hasAny(['hourlyRate']);
+      allow update: if !request.resource.data.keys().hasAny(['hourlyRate']) && (owner()
+        || (staff() && self(uid) && changedOnly(['mustChangePassword','passwordChangedAt','hiddenWaiterIds'])));
       allow delete: if owner();
     }
     match /restaurantMenu/{id} {
@@ -111,14 +114,23 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid;
       allow delete: if admin() || (staff() && resource.data.uid == request.auth.uid);
     }
+    match /vacationRequests/{id} {
+      allow read: if admin() || (staff() && resource.data.staffId == request.auth.uid);
+      allow create: if staff() && request.resource.data.staffId == request.auth.uid
+        && request.resource.data.status == 'pending';
+      allow update: if admin() || (staff() && resource.data.staffId == request.auth.uid
+        && resource.data.status == 'pending' && request.resource.data.status == 'cancelled'
+        && changedOnly(['status','cancelledAt','updatedAt']));
+      allow delete: if admin();
+    }
     // Transitional compatibility only: detailed per-document permissions are phase 2.
     match /{kind}/{id} {
       allow read, create, update: if staff() && kind in [
-        'inventoryUsage','haccpDaily','haccpDeliveries','vacationRequests',
+        'inventoryUsage','haccpDaily','haccpDeliveries',
         'bruchliste','orders','announcements','tasks'
       ];
       allow delete: if admin() && kind in [
-        'inventoryUsage','haccpDaily','haccpDeliveries','vacationRequests',
+        'inventoryUsage','haccpDaily','haccpDeliveries',
         'bruchliste','orders','announcements','tasks'
       ];
     }
