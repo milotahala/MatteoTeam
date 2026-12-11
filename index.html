@@ -3125,23 +3125,13 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
     async function ensureUserProfile(user, fallbackName=""){
       const ref = doc(db, "users", user.uid);
       const snap = await getDoc(ref);
-      if(!snap.exists()){
-        const profile = {
-          uid: user.uid,
-          name: fallbackName || user.displayName || user.email.split("@")[0],
-          email: user.email,
-          department: "Service",
-          role: user.uid === SUPERADMIN_UID ? "superadmin" : "staff",
-          status: "active",
-          hourlyRate: 12.5,
-          createdAt: serverTimestamp()
-        };
-        await setDoc(ref, profile);
-        return profile;
-      }
+      if(!snap.exists()) throw new Error("Konto nicht freigeschaltet. Bitte SuperAdmin kontaktieren.");
       const profile = snap.data();
-      if(user.uid === SUPERADMIN_UID && profile.role !== "superadmin"){
-        await updateDoc(ref, { role: "superadmin" });
+      if(user.uid !== SUPERADMIN_UID){
+        const approval = await getDoc(doc(db, "approvedStaff", user.uid));
+        if(!approval.exists() || approval.data().active !== true) throw new Error("Konto nicht freigeschaltet.");
+        profile.role = approval.data().role === "admin" ? "admin" : "staff";
+      }else{
         profile.role = "superadmin";
       }
       return profile;
@@ -3149,6 +3139,14 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
         async function loadStaff(){
       const qs = await getDocs(collection(db, "users"));
       staffCache = qs.docs.map(d => ({ id:d.id, ...d.data() })).sort((a,b)=> (a.name||"").localeCompare(b.name||""));
+      if(isAdmin()){
+        const wages = await getDocs(collection(db, "staffWages"));
+        const rates = new Map(wages.docs.map(d => [d.id,d.data().hourlyRate]));
+        staffCache.forEach(p => { p.hourlyRate = rates.get(p.id); });
+      }else{
+        const wage = await getDoc(doc(db, "staffWages", currentUser.uid));
+        staffCache.forEach(p => { delete p.hourlyRate; if(p.id === currentUser.uid && wage.exists()) p.hourlyRate = wage.data().hourlyRate; });
+      }
       $("statStaff").textContent = String(staffCache.length);
 
       const staffList = $("staffList");
@@ -3176,7 +3174,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
             <span class="pill ${s.role === "superadmin" ? "ok" : s.role === "admin" ? "warn" : ""}">${htmlEscape(roleLabel(s.role))}</span>
             <span class="right tiny muted">${htmlEscape(s.email || "")}</span>
           </div>
-          <div class="tiny muted">Abteilung: ${htmlEscape(s.department || "-")} · Stundenlohn: ${(Number(s.hourlyRate||0)).toFixed(2)} €</div>
+          <div class="tiny muted">Abteilung: ${htmlEscape(s.department || "-")}${(isAdmin() || s.id === currentUser.uid) && Number.isFinite(s.hourlyRate) ? ` · Stundenlohn: ${s.hourlyRate.toFixed(2)} €` : ""}</div>
           ${isAdmin() ? `<div class="row" style="margin-top:10px">
             <button class="smallBtn smallBlue" type="button" onclick="window.editStaff('${s.id}')">Edit</button>
             ${s.id !== currentUser.uid ? `<button class="smallBtn smallRed" type="button" onclick="window.removeStaff('${s.id}')">Delete</button>` : ``}
@@ -3211,7 +3209,11 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
     window.removeStaff = async (id) => {
       if(!isAdmin()) return;
       if(!confirm("Wirklich löschen?")) return;
-      await deleteDoc(doc(db, "users", id));
+      if(!isSuperAdmin()) return showMsg("Nur SuperAdmin kann Konten deaktivieren.");
+      const removal = writeBatch(db);
+      removal.delete(doc(db, "users", id));
+      removal.set(doc(db, "approvedStaff", id), {active:false}, {merge:true});
+      await removal.commit();
       await loadStaff();
       populateTaskAssignees();
       await buildWeeklyTable();
@@ -3228,16 +3230,22 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
         email: safe($("staffEmail").value).toLowerCase(),
         department: $("staffDepartment").value,
         role: $("staffRole").value,
-        hourlyRate: Number($("staffRate").value || 0),
         status: "active"
       };
       if(!data.name || !data.email) return showMsg("Name und Email fehlen.");
+      const hourlyRate = Number($("staffRate").value || 0);
+      if(!Number.isFinite(hourlyRate) || hourlyRate < 0) return showMsg("Ungültiger Stundenlohn.");
+      if(!isSuperAdmin()) return showMsg("Nur SuperAdmin kann Mitarbeiter und Löhne verwalten.");
       if(data.role === "superadmin" && !isSuperAdmin()) return showMsg("Nur SuperAdmin kann SuperAdmin setzen.");
       if(!id && temporaryPassword.length < 6) return showMsg("Temporäres Passwort muss mindestens 6 Zeichen haben.");
       $("btnSaveStaff").disabled = true;
       try{
         if(id){
-          await updateDoc(doc(db, "users", id), data);
+          const edit = writeBatch(db);
+          edit.update(doc(db, "users", id), data);
+          edit.set(doc(db, "staffWages", id), {hourlyRate}, {merge:true});
+          edit.set(doc(db, "approvedStaff", id), {active:true,role:data.role}, {merge:true});
+          await edit.commit();
           showMsg("Mitarbeiter wurde aktualisiert.");
         }else{
           let credential;
@@ -3265,11 +3273,15 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
             }
             restored = true;
           }
-          await setDoc(doc(db, "users", credential.user.uid), {
+          const creation = writeBatch(db);
+          creation.set(doc(db, "users", credential.user.uid), {
             ...data, uid:credential.user.uid, createdAt:serverTimestamp(), createdBy:currentUser.uid,
             mustChangePassword:!restored,
             ...(restored ? {restoredAt:serverTimestamp()} : {})
           });
+          creation.set(doc(db, "staffWages", credential.user.uid), {hourlyRate}, {merge:true});
+          creation.set(doc(db, "approvedStaff", credential.user.uid), {active:true,role:data.role});
+          await creation.commit();
           await signOut(staffCreatorAuth);
           showMsg(restored
             ? "Mitarbeiter wiederhergestellt. Die Anmeldung funktioniert weiterhin mit dem bisherigen Passwort."
@@ -4448,7 +4460,8 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
         details.push(`<div class="item"><strong>${formatDayHeader(date)}</strong><div class="tiny muted">${htmlEscape(parsed.label)} · ${parsed.total.toFixed(2)} h · Nacht ${parsed.night.toFixed(2)} h</div></div>`);
       }
 
-      const rate = Number(profile?.hourlyRate || 0);
+      const rate = Number(profile?.hourlyRate);
+      if(!Number.isFinite(rate)) return showMsg("Stundenlohn fehlt. Bitte SuperAdmin kontaktieren.");
       const wage = (total * rate) + (night * rate * 0.25);
 
       $("hoursTotal").textContent = `${total.toFixed(2)} h`;
@@ -7561,7 +7574,7 @@ bruchCache.sort((a, b) => {
       $("sickTo").value = localDateKey();
       $("dailyClosingDate").value = localDateKey();
       $("tableAssignmentDate").value = localDateKey();
-      await loadSupplierProfiles();
+      if(isAdmin()) await loadSupplierProfiles();
       resetSupplierOrderForm(true);
 
       await loadStaff();
@@ -7570,9 +7583,9 @@ bruchCache.sort((a, b) => {
       startCustomerOrders();
       populateTaskAssignees();
       // Independent reads can run concurrently; the weekly table already calls loadWeekly().
-      await Promise.all([loadInventory(), loadSupplierOrders(), buildWeeklyTable(), loadUrlaub()]);
+      await Promise.all([loadInventory(), isAdmin() ? loadSupplierOrders() : Promise.resolve(), buildWeeklyTable(), loadUrlaub()]);
       startVacationNotifications();
-      await Promise.all([loadBruch(), loadRecipes(), loadRestaurantMenu(), loadToGoMenu()]);
+      await Promise.all([loadBruch(), isSuperAdmin() ? loadRecipes() : Promise.resolve(), loadRestaurantMenu(), loadToGoMenu()]);
       activeOrderCategory = "Alle";
       renderOrderMenu();
       await loadOrders();
@@ -7580,7 +7593,7 @@ bruchCache.sort((a, b) => {
       startAnnouncementChat();
       startWeeklyPlanNotifications();
       startTasks();
-      await Promise.all([loadDocuments(), loadSickLeave(), loadWorkplaceConfig()]);
+      await Promise.all([isAdmin() ? loadDocuments() : Promise.resolve(), loadSickLeave(), loadWorkplaceConfig()]);
       await loadTimeClock();
       await loadTimeClockMonth();
       startActiveTimeClockMonitor();
@@ -7593,7 +7606,7 @@ bruchCache.sort((a, b) => {
     }
 
     $("btnTabLogin").addEventListener("click", ()=> setAuthTab("login"));
-    $("btnTabRegister").addEventListener("click", ()=> setAuthTab("register"));
+    $("btnTabRegister").classList.add("hidden");
 
     $("loginForm").addEventListener("submit", async (e)=>{
       e.preventDefault();
@@ -7605,24 +7618,9 @@ bruchCache.sort((a, b) => {
       }
     });
 
-    $("registerForm").addEventListener("submit", async (e)=>{
+    $("registerForm").addEventListener("submit", e => {
       e.preventDefault();
-      try{
-        const cred = await createUserWithEmailAndPassword(auth, $("regEmail").value.trim(), $("regPassword").value);
-        await setDoc(doc(db, "users", cred.user.uid), {
-          uid: cred.user.uid,
-          name: safe($("regName").value),
-          email: $("regEmail").value.trim(),
-          department: $("regDepartment").value,
-          role: cred.user.uid === SUPERADMIN_UID ? "superadmin" : "staff",
-          status: "active",
-          hourlyRate: 12.5,
-          createdAt: serverTimestamp()
-        });
-      }catch(err){
-        console.error(err);
-        showMsg("Register Fehler: " + err.message);
-      }
+      showMsg("Neue Konten werden ausschließlich vom SuperAdmin eingerichtet.");
     });
 
     let logoutInProgress = false;
