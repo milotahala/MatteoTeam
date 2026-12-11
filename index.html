@@ -1038,6 +1038,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
               <button class="hiddenByModule dashboardApp" data-dashboard-view="viewDocuments" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16M7 9h10M7 15h10"/></svg></span><span>Lieferanten</span></button>
               <button class="dashboardApp" data-dashboard-view="viewSickLeave" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/><path d="M3 12h5l2-3 3 6 2-3h6"/></svg></span><span>Krankmeldung <span id="sickUnreadBadge" class="urgentBadge hidden">0 Wichtig</span></span></button>
               <button class="dashboardApp" data-dashboard-view="viewHaccp" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="4" width="16" height="18" rx="2"/><path d="M9 4V2h6v2M8 14l3 3 5-6"/></svg></span><span>HACCP <span id="haccpDashboardBadge" class="urgentBadge hidden">0 Offen</span></span></button>
+              <button class="dashboardApp hiddenByModule" data-dashboard-view="viewChefKi" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="4"/><path d="M12 2v4M8 12h.01M16 12h.01M8 16h8"/></svg></span><span>Chef KI</span></button>
               <button class="dashboardApp hiddenByModule" data-dashboard-view="viewKiTelefon" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 3a2 2 0 0 1-.6 2l-1.3 1.3a16 16 0 0 0 6.3 6.3l1.3-1.3a2 2 0 0 1 2-.6l3 .5a2 2 0 0 1 1.7 2Z"/></svg></span><span>KI Telefon</span></button>
               <button class="dashboardApp" data-dashboard-view="viewOrders" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 11h6M9 15h4M2 7h3M2 12h3M2 17h3"/></svg></span><span>Bestellung <span id="customerOrderDashboardBadge" class="urgentBadge hidden">0</span></span></button>
               <button class="dashboardApp" data-dashboard-view="viewDailyMenu" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span><span>Tageskarte</span></button>
@@ -1937,6 +1938,19 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
             <div class="item tiny muted" style="margin-top:14px">Alle Preisangaben in €. Allergene und Zusatzstoffe entsprechen der aktuellen To-Go-Karte.</div>
           </section>
 
+          <section id="viewChefKi" class="view card hidden">
+            <h2 class="sectionTitle">Matteo Chef KI</h2><div class="sectionSub">Restaurant-Assistent · Nur SuperAdmin · Lokale Datenabfragen</div>
+            <div class="item"><strong>Hallo! Wie kann ich dir helfen?</strong><p class="tiny muted">Deutsch / Shqip · Nur Lesen · Keine externe KI-API</p>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0">
+            <button class="btn" type="button" data-chef-question="Ist HACCP heute fertig?">HACCP heute</button>
+<button class="btn" type="button" data-chef-question="Wer arbeitet gerade?">Aktive Mitarbeiter</button>
+<button class="btn" type="button" data-chef-question="Welche Produkte fehlen?">Inventar</button>
+<button class="btn" type="button" data-chef-question="Arbeitsstunden im Monat">Monatsstunden</button>
+<button class="btn" type="button" data-chef-question="Welche Aufgaben sind offen?">Aufgaben</button>
+<button class="btn" type="button" data-chef-question="Welche Bestellungen sind offen?">Bestellungen</button>
+            </div><form id="chefForm"><label for="chefQuestion">Deine Frage / Pyetja jote</label><input id="chefQuestion" class="input" maxlength="240" required placeholder="z. B. Kush po punon?"/><button class="btn" type="submit">Fragen / Pyet</button></form>
+            <div id="chefAnswer" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:16px"></div></div>
+          </section>
           <section id="viewKiTelefon" class="view card hidden">
             <h2 class="sectionTitle">KI Telefonassistent</h2>
             <div class="sectionSub">Telefonbestellungen & Reservierungen</div>
@@ -2634,6 +2648,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
     }
 
     function openView(id){
+      chefRequestId++; $("chefAnswer").textContent=""; $("chefQuestion").value="";
       if(!canAccessModule(id)) id = "viewDashboard";
       document.querySelectorAll(".view").forEach(v => v.classList.add("hidden"));
       const view = document.getElementById(id);
@@ -7666,6 +7681,45 @@ bruchCache.sort((a, b) => {
     document.querySelectorAll(".navBtn").forEach(btn=>{
       btn.addEventListener("click", ()=> openView(btn.dataset.view));
     });
+    // Chef KI: read-only, deterministic queries using existing Firebase access.
+    var chefRequestId=0;
+    async function askChef(question){
+      if(!isSuperAdmin() || !auth.currentUser) return;
+      const uid=auth.currentUser.uid, request=++chefRequestId, output=$("chefAnswer");
+      const q=question.toLowerCase(), date=todayStr();
+      const sq=/kush|punon|punë|punet|orët|oret|mung|detyra|porosi|sot|muaj|produkte|haccp.*gati/.test(q);
+      const say=(de,al)=>sq?al:de;
+      const valid=()=>request===chefRequestId && isSuperAdmin() && auth.currentUser?.uid===uid && !$("viewChefKi").classList.contains("hidden");
+      const rows=async(name,...filters)=>(await getDocs(query(collection(db,name),...filters))).docs.map(d=>d.data());
+      const list=(a)=>a.length?a.join("\n"):say("Keine Einträge gefunden.","Nuk u gjetën të dhëna.");
+      output.textContent=say("Daten werden geladen …","Duke lexuar të dhënat …");
+      try{
+        let answer;
+        if(/haccp/.test(q)){
+          const snap=await readHaccpDay(date), data=snap.exists()?snap.data():{};
+          const entries=Object.entries(HACCP_SECTIONS).map(([key,def])=>[def.label||def.title||key,haccpSectionDone(data[key])]);
+          answer=say("HACCP heute: ","HACCP sot: ")+entries.filter(e=>e[1]).length+"/"+entries.length+"\n"+list(entries.map(([n,d])=>n+": "+(d?say("Erledigt","Përfunduar"):say("Offen","Hapur"))));
+        }else if(/monatsstunden|arbeitsstunden|stunden.*monat|orët|oret|orë.*muaj|ore.*muaj/.test(q)){
+          const month=date.slice(0,7), next=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),1), end=next.getFullYear()+"-"+String(next.getMonth()+1).padStart(2,"0")+"-01";
+          const a=await rows("timeClock",where("date",">=",month+"-01"),where("date","<",end));
+          const totals=new Map();
+          for(const row of a){const key=row.userId||row.userName||"?", old=totals.get(key)||{name:row.userName||"Mitarbeiter",minutes:0};old.minutes+=netWorkMinutes(row.sessions||[]);totals.set(key,old);}
+          answer=say("Erfasste Monatsstunden ","Orët e regjistruara të muajit ")+month+"\n"+list([...totals.values()].map(x=>x.name+": "+formatMinutes(x.minutes)));
+        }else if(/arbeitet|aktiv|mitarbeiter|punon|punëtor|puntor/.test(q)){
+          const a=await rows("timeClock",where("date","==",date));
+          answer=say("Heute noch eingestempelt:","Sot ende të regjistruar në punë:")+"\n"+list(a.filter(x=>(x.sessions||[]).some(t=>t.in&&!t.out)).map(x=>x.userName||"Mitarbeiter"));
+        }else if(/inventar|produkte|lager|fehlen|mung|stok/.test(q)){
+          const a=await rows("inventory");answer=say("Produkte am oder unter Mindestbestand:","Produktet në ose nën minimumin e stokut:")+"\n"+list(a.filter(x=>Number(x.stock||0)<=Number(x.minStock||0)).map(x=>(x.name||"-")+": "+Number(x.stock||0)+" "+(x.unit||"")+" (Min. "+Number(x.minStock||0)+")"));
+        }else if(/aufgab|detyra/.test(q)){
+          const a=await rows("tasks");answer=say("Offene Aufgaben:","Detyrat e hapura:")+"\n"+list(a.filter(x=>x.status!=="done").map(x=>x.title||"-"));
+        }else if(/bestell|porosi|tisch/.test(q)){
+          const a=await rows("orders");answer=say("Nicht geschlossene Bestellungen:","Porositë e pambyllura:")+"\n"+list(a.filter(x=>x.status!=="closed").map(x=>"Tisch "+(x.table||"-")+" · "+euro(x.total||0)));
+        }else answer=say("Diese Frage wird noch nicht unterstützt. Wähle HACCP, Mitarbeiter, Monatsstunden, Inventar, Aufgaben oder Bestellungen.","Kjo pyetje nuk mbështetet ende. Zgjidh HACCP, punëtorët, orët mujore, inventarin, detyrat ose porositë.");
+        if(valid())output.textContent=answer;
+      }catch(err){console.error("Chef data read failed",err);if(valid())output.textContent=say("Daten konnten nicht geladen werden. Bitte Berechtigungen und Verbindung prüfen.","Të dhënat nuk u lexuan. Kontrollo autorizimet dhe lidhjen.");}
+    }
+    $("chefForm").addEventListener("submit",event=>{event.preventDefault();askChef($("chefQuestion").value);});
+    document.querySelectorAll("[data-chef-question]").forEach(button=>button.addEventListener("click",()=>{$("chefQuestion").value=button.dataset.chefQuestion;askChef(button.dataset.chefQuestion);}));
     document.querySelectorAll("[data-dashboard-view]").forEach(button => {
       button.addEventListener("click", () => openView(button.dataset.dashboardView));
     });
@@ -8103,6 +8157,7 @@ bruchCache.sort((a, b) => {
 
     const resetInvoice = setupInvoice({canUse: () => Boolean(auth.currentUser && isSuperAdmin()), preparePhoto});
     onAuthStateChanged(auth, async (user)=>{
+      chefRequestId++; $("chefAnswer").textContent=""; $("chefQuestion").value="";
       resetInvoice();
       currentUser = user || null;
       if(!user){
