@@ -1635,6 +1635,20 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
               <span class="pill ok right">Absender: milot.mu@ez-buero.de</span>
             </div>
 
+            <details id="arascoMonthlyPanel" class="orderHistoryCard hidden" style="margin-bottom:14px">
+              <summary style="padding:14px 12px">
+                <div class="row"><strong><i data-lucide="bar-chart-3"></i> Arasco · Monatsübersicht</strong><span class="pill ok right">Privat</span></div>
+                <div class="tiny muted" style="margin-top:5px">Bestellungen und Mengen pro Monat ansehen</div>
+              </summary>
+              <div class="orderHistoryDetails">
+                <div class="row" style="align-items:end;gap:8px;flex-wrap:wrap">
+                  <div class="field" style="flex:1;min-width:150px;margin:0"><label class="label" for="arascoReportMonth">Monat</label><input id="arascoReportMonth" class="input" type="month"></div>
+                  <button id="btnArascoReportRefresh" class="ghost" type="button">Aktualisieren</button>
+                </div>
+                <div id="arascoMonthlyContent" style="margin-top:12px" aria-live="polite"></div>
+              </div>
+            </details>
+
             <div class="item adminOnly">
               <div class="supplierOrderHead">
                 <div class="field"><label class="label">Bestellliste</label><select id="supplierOrderType" class="select"><option value="arasco">Arasco – Hauptbestellung</option><option value="gemuese">Gemüse</option><option value="manual">Manuell schreiben / Test</option></select></div>
@@ -4175,7 +4189,96 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       }
     }
 
+
+    // Read-only monthly supplier report for the designated owner.
+    let arascoReportStatus = "loading";
+    function canViewArascoMonthly(){
+      return Boolean(auth.currentUser && auth.currentUser.uid === SUPERADMIN_UID && isSuperAdmin());
+    }
+    function arascoMonthKey(value){
+      const date = value?.toDate ? value.toDate() : value ? new Date(value) : null;
+      if(!date || !Number.isFinite(date.getTime())) return "";
+      const parts = new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Berlin",year:"numeric",month:"2-digit"}).formatToParts(date);
+      return parts.find(p=>p.type==="year").value + "-" + parts.find(p=>p.type==="month").value;
+    }
+    function arascoReportQuantity(value){
+      const raw = String(value ?? "").trim();
+      if(!raw || raw === "-") return {amount:0,unknown:false};
+      const normalized = raw.replace(",",".");
+      if(!/^\d+(?:\.\d+)?$/.test(normalized) || !Number.isFinite(Number(normalized))) return {amount:0,unknown:true};
+      return {amount:Number(normalized),unknown:false};
+    }
+    function buildArascoMonthlyReport(orders,month){
+      const arasco = orders.filter(order=>order.type==="arasco" || (!order.type && /^AR-/.test(order.orderNumber||"") && /arasco/i.test(order.supplier||"")));
+      const selected = arasco.filter(order=>arascoMonthKey(order.createdAt)===month);
+      const undated = arasco.filter(order=>!arascoMonthKey(order.createdAt)).length;
+      const products = new Map();
+      for(const order of selected){
+        const seen = new Set();
+        for(const item of Array.isArray(order.items)?order.items:[]){
+          const article = String(item.article??"").trim();
+          const name = String(item.name??"").trim();
+          const key = article || name;
+          if(!key) continue;
+          if(!products.has(key)) products.set(key,{article,name,piece:0,carton:0,orders:0,unknown:0});
+          const row = products.get(key);
+          if(!seen.has(key)){row.orders++;seen.add(key);}
+          for(const field of ["piece","carton"]){
+            const q = arascoReportQuantity(item[field]);
+            row[field] += q.amount;
+            row.unknown += Number(q.unknown);
+          }
+        }
+      }
+      const rows = [...products.values()].sort((a,b)=>b.orders-a.orders || a.name.localeCompare(b.name,"de"));
+      return {selected,rows,undated,piece:rows.reduce((n,r)=>n+r.piece,0),carton:rows.reduce((n,r)=>n+r.carton,0),unknown:rows.reduce((n,r)=>n+r.unknown,0)};
+    }
+    function clearArascoMonthly(){
+      $("arascoMonthlyPanel").classList.add("hidden");
+      $("arascoMonthlyPanel").open = false;
+      $("arascoMonthlyContent").innerHTML = "";
+      $("arascoReportMonth").value = "";
+      arascoReportStatus = "loading";
+    }
+    function renderArascoMonthly(){
+      const panel = $("arascoMonthlyPanel");
+      const content = $("arascoMonthlyContent");
+      const owner = canViewArascoMonthly();
+      panel.classList.toggle("hidden", !owner || $("supplierOrderType").value !== "arasco");
+      if(!owner){content.innerHTML="";panel.open=false;return;}
+      if($("supplierOrderType").value !== "arasco") return;
+      const monthInput = $("arascoReportMonth");
+      if(!monthInput.value) monthInput.value = arascoMonthKey(new Date());
+      if(arascoReportStatus !== "ready"){
+        content.textContent = arascoReportStatus==="error" ? "Bestellungen konnten nicht geladen werden. Bitte aktualisieren." : "Bestellungen werden geladen …";
+        return;
+      }
+      const month = monthInput.value;
+      const report = buildArascoMonthlyReport(supplierOrderCache,month);
+      const fmt = n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:3}).format(n);
+      const metrics = [["Bestellungen",report.selected.length],["Artikel",report.rows.length],["Stück gesamt",report.piece],["Kartons gesamt",report.carton]];
+      content.innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+          ${metrics.map(([label,value])=>`<div class="item" style="padding:10px;min-width:0"><div class="tiny muted">${label}</div><div style="font-size:23px;font-weight:800;font-variant-numeric:tabular-nums">${fmt(value)}</div></div>`).join("")}
+        </div>
+        <div class="tiny muted" style="margin-top:10px">Gespeicherte Bestellungen nach Erstellungsmonat (Berlin). Stück und Kartons sind Bestelleinheiten, keine Umrechnung in Gewicht oder Einzelpackungen.</div>
+        ${report.undated ? `<div class="tiny muted">${report.undated} Bestellung(en) ohne gültiges Datum nicht berücksichtigt.</div>` : ""}
+        ${report.unknown ? `<div class="tiny muted">${report.unknown} nicht numerische Mengen sind nicht in den Summen enthalten; siehe Einzelbestellungen.</div>` : ""}
+        ${!report.selected.length ? '<div class="item muted" style="margin-top:12px">Keine Arasco-Bestellungen in diesem Monat gespeichert.</div>' :
+          `<div style="margin-top:14px"><strong>Artikelmengen</strong>
+            <div class="tableWrap"><table class="orderHistoryItems" style="min-width:450px"><thead><tr><th>Art.-Nr.</th><th>Artikel</th><th>Bestellungen</th><th>Stück</th><th>Karton</th></tr></thead><tbody>
+            ${report.rows.map(r=>`<tr><td>${htmlEscape(r.article)}</td><td>${htmlEscape(r.name)}${r.unknown?" *":""}</td><td>${r.orders}</td><td>${fmt(r.piece)}</td><td>${fmt(r.carton)}</td></tr>`).join("")}
+            </tbody></table></div>
+          </div>
+          <div style="margin-top:16px"><strong>Bestellungen im Monat</strong>
+          ${report.selected.map(order=>`<details class="orderHistoryCard" style="margin-top:8px"><summary><div class="row"><strong>${htmlEscape(order.orderNumber||"Bestellung")}</strong><span class="pill ok right">${Array.isArray(order.items)?order.items.length:0} Artikel</span></div><div class="tiny muted">${supplierOrderDate(order.createdAt)}</div></summary><div class="orderHistoryDetails">${supplierOrderHistoryTable(order)}</div></details>`).join("")}
+          </div>`}
+      `;
+    }
+
     async function loadSupplierOrders(){
+      arascoReportStatus = "loading";
+      renderArascoMonthly();
       try{
         const qs = await getDocs(collection(db, "supplierOrders"));
         supplierOrderCache = qs.docs.map(d => ({id:d.id,...d.data()})).sort((a,b) => {
@@ -4196,10 +4299,13 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
               ${order.note ? `<div class="tiny" style="margin-top:10px"><strong>Nachricht:</strong> ${htmlEscape(order.note)}</div>` : ""}
             </div>
           </details>`).join("") : `<div class="muted">Noch keine Bestellungen.</div>`;
+        arascoReportStatus = "ready";
       }catch(err){
         console.error(err);
+        arascoReportStatus = "error";
         $("supplierOrderHistory").innerHTML = `<div class="muted">Bestellungen konnten nicht geladen werden.</div>`;
       }
+      renderArascoMonthly();
     }
 
     let planningPeople = [];
@@ -7646,6 +7752,7 @@ bruchCache.sort((a, b) => {
       $("sickTo").value = localDateKey();
       $("dailyClosingDate").value = localDateKey();
       $("tableAssignmentDate").value = localDateKey();
+      clearArascoMonthly();
       await loadSupplierProfiles();
       resetSupplierOrderForm(true);
 
@@ -7713,6 +7820,7 @@ bruchCache.sort((a, b) => {
     let logoutInProgress = false;
 
     function showSignedOutScreen(){
+      clearArascoMonthly();
       currentUser = null;
       currentProfile = null;      dailyMenuOwner = null;
       ++haccpDeliveryLoadId;
@@ -7873,7 +7981,9 @@ bruchCache.sort((a, b) => {
     });
     $("supplierOrderSearch").addEventListener("input", renderSupplierOrderRows);
     $("supplierOrderSelectedOnly").addEventListener("change", renderSupplierOrderRows);
-    $("supplierOrderType").addEventListener("change", () => resetSupplierOrderForm(true));
+    $("supplierOrderType").addEventListener("change", () => {resetSupplierOrderForm(true);renderArascoMonthly();});
+    $("arascoReportMonth").addEventListener("change",renderArascoMonthly);
+    $("btnArascoReportRefresh").addEventListener("click",()=>{if(canViewArascoMonthly()) loadSupplierOrders();});
     for(const id of ["supplierOrderName","supplierOrderEmail","supplierOrderDeliveryDate","supplierOrderNote","supplierOrderOther"]){
       $(id).addEventListener("input", saveSupplierOrderDraft);
     }
