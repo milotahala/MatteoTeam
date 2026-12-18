@@ -2409,6 +2409,9 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       [83,"70619","Papiertischsets 27x17x28cm 70g braun mittel, 250 St."],[84,"70700","Salat Kartonschale 1300ml Kleva"],[85,"70701","Deckel zu Kartonschale 185mm rPet 1100ml/1300ml, 300 St."],[86,"70704","Salat Kartonschale 1100ml Kleva"],[87,"70730","Holz Löffel 160mm"],[88,"70731","Holz Gabel 160mm"],[89,"70732","Holz Messer 160mm"],[90,"70921","Pappteller 26cm, braun, 1/2 Kraft 250 St."],[91,"71116","Holz Zahnstocher einzeln gehüllt in Papier 1000 St."],[92,"71121","Vakuumbeutel 90my transp. 300x400mm 100 St."],[93,"71122","Vakuumbeutel 90my transp. 250x280mm 100 St."],[94,"71123","Vakuumbeutel 90my transp. 130x260mm 100 St."],[95,"80103","Reinex Glasreiniger mit Sprühpist. 1 Lt"],[96,"80108","Reinex Fettlöser mit Sprühpistole 750ml"],[97,"80109","Reinex Spülmittel 1 Lt"],[98,"80121","Reinex Entkalker 1 Lt"],[99,"80127","Cremeseife flüssig Grüne Frische Regina 500ml"],[100,"80152","Vollwaschmittel Arasco Professional 20 Kg"],[101,"80201","Alufolie 45cm x 130m"],[102,"80203","Frischhaltefolie 45cm x 230m"],[103,"80214","Latex Handschuhe Gr. L ungepudert"],[104,"80218","Scheuerschwamm groß m. Griffleiste gelb/grün 70x150mm"],[105,"80220","Schwammtuch Blau 200x180mm"],[106,"80243","Winterhalter B100N Klarspüler 10 Lt"],[107,"80252","Winterhalter F8500 Universalreiniger 25 Kg"],[108,"80300","Müllsäcke 120 Lt 25x10 Rollen"],[109,"80403","Küchenrollen 3-lagig weiß 4'er"],[110,"80407","Toiletten Jumbo Rollen 2lg 300m"],
       [111,"90139","TK Bindi 3687 Soufflé al"],[112,"90201","TK Debic Big Parisienne 16x550g"],[113,"90216","TK Artland Rinderhackfleisch 2 Kg"],[114,"90608","TK Garnelen 16/20 geschält"],[115,"90621","TK Schrimps 90-120 Blacktiger 1 Kg"],[116,"90638","TK Quadrifoglio Soufflé al Ciocc."],[117,"90702","TK Bonduelle Blattspinat Portion."],[118,"90713","TK Melzer Broccoli 20/40 2,5 Kg"],[119,"90739","TK Bonduelle Paprika rot/gelb"],[120,"90766","TK Orogel Auberginenscheiben"],[121,"90768","TK Orogel Zucchinischeiben"],[122,"90827","TK Hähncheninnenfilet Stücke"],[123,"91141","TK Effepi Tiramisu port. HALAL"],[124,"91202","TK Frutti di Mare 1 Kg"]
     ].map(([nr,article,name]) => ({nr,article,name}));
+    // Retired supplier-order articles: preserve inventory and saved order snapshots.
+    const ARASCO_ORDER_EXCLUDED = new Set(["30406","30412","30417","30733","31202","40109","70619","80108","80121","80220","90216","90621","90638"]);
+    const ARASCO_ORDER_PRODUCTS = ARASCO_PRODUCTS.filter(product => !ARASCO_ORDER_EXCLUDED.has(product.article));
     const GEMUESE_PRODUCTS = [
       [1,"Champignons fein"],
       [2,"Rucola"],
@@ -3904,7 +3907,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
     function selectedSupplierOrderItems(){
       const type = $("supplierOrderType").value || "arasco";
       if(type === "manual") return [];
-      const products = type === "gemuese" ? GEMUESE_PRODUCTS : ARASCO_PRODUCTS;
+      const products = type === "gemuese" ? GEMUESE_PRODUCTS : ARASCO_ORDER_PRODUCTS;
       return products.map(product => type === "gemuese" ? ({
         ...product,
         crate:safe(supplierOrderQuantities[product.article]?.crate),
@@ -3920,7 +3923,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
     function renderSupplierOrderRows(){
       const type = $("supplierOrderType").value || "arasco";
       const manual = type === "manual";
-      const products = type === "gemuese" ? GEMUESE_PRODUCTS : ARASCO_PRODUCTS;
+      const products = type === "gemuese" ? GEMUESE_PRODUCTS : ARASCO_ORDER_PRODUCTS;
       const search = menuSearchText($("supplierOrderSearch").value);
       const selectedOnly = $("supplierOrderSelectedOnly").checked;
       $("supplierOrderOtherField").classList.toggle("hidden", type === "arasco");
