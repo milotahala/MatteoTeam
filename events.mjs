@@ -70,7 +70,9 @@ export function setupEvents({canUse,canEdit,owner}){
   if(market.length){
    const h=node("h3","Laufende Highlights");h.className="ev-heading";out.append(h);
    const period=market.length===7?"Diese Woche täglich":market.map(e=>dayFmt.format(date(e.date))).join(" · ");
-   out.append(card(market[0],period));
+   const holidayHours=market.flatMap(e=>e.date==="2026-12-24"?["24.12.: 11:00–15:00 Uhr"]:e.date==="2026-12-26"?["26.12.: 14:00–21:00 Uhr"]:[]);
+   const highlight=holidayHours.length?{...market[0],where:market[0].where+" · "+holidayHours.join(" · "),source:market[0].source+"/faq"}:market[0];
+   out.append(card(highlight,period));
   }
   const singles=events.filter(e=>!market.includes(e));
   const football=singles.filter(e=>/fortuna/i.test(e.title));
@@ -104,6 +106,13 @@ export function setupEvents({canUse,canEdit,owner}){
   for(const f of officialFixtures){if(f.date<week||f.date>end||automatic.some(e=>e.date===f.date&&/fortuna/i.test(e.title)))continue;automatic.push(f);fallback++;}
   const localHighlights=[{"date":"2026-12-17","title":"Klassik Radio – Die Nacht der Filmmusik","where":"20:00 Uhr · Mitsubishi Electric HALLE","category":"Konzert","source":"https://www.mitsubishi-electric-halle.de/event/klassik-radio-live-in-concert-17-12-2026"},{"date":"2026-12-18","title":"NHL Global Series – Ottawa Senators / Chicago Blackhawks","where":"19:00 Uhr · PSD BANK DOME","category":"Sport","source":"https://www.visitduesseldorf.de/erleben/veranstaltungen/sport/nhl-in-duesseldorf"},{"date":"2026-12-19","title":"NHL Global Series – Open Practice","where":"11:00 Uhr · PSD BANK DOME","category":"Sport","source":"https://www.psd-bank-dome.de/events-tickets/eventkalender"},{"date":"2026-12-19","title":"Weihnachten mit Guildo Horn","where":"19:00 Uhr · Mitsubishi Electric HALLE","category":"Konzert","source":"https://www.mitsubishi-electric-halle.de/event/guildo-horn-die-orthopaedischen-struempfe-19-12-2026"},{"date":"2026-12-20","title":"NHL Global Series – Ottawa Senators / Chicago Blackhawks","where":"PSD BANK DOME · Uhrzeit siehe Quelle","category":"Sport","source":"https://www.visitduesseldorf.de/erleben/veranstaltungen/sport/nhl-in-duesseldorf"}];
   for(const e of localHighlights)if(e.date>=week&&e.date<=end)automatic.push({...e,label:"Veranstalter · Stand 11.12.2026"});
+  const christmasHighlights=[
+   {"date":"2026-12-21","title":"Höhner Weihnacht 2026","where":"19:30 Uhr · Tonhalle Düsseldorf","category":"Konzert","source":"https://meyer-konzerte.de/event/hoehner-weihnacht-2026/?date=20261221"},
+   {"date":"2026-12-22","title":"Höhner Weihnacht 2026","where":"19:30 Uhr · Tonhalle Düsseldorf","category":"Konzert","source":"https://meyer-konzerte.de/event/hoehner-weihnacht-2026/?date=20261221"},
+   {"date":"2026-12-23","title":"O du fröhliche – Deutschland singt!","where":"18:00 Uhr · MERKUR SPIEL-ARENA","category":"Konzert","source":"https://www.merkur-spiel-arena.de/event/o-du-froehliche-deutschland-singt-23-12-2026"},
+   {"date":"2026-12-23","title":"Düsseldorfer EG – ECDC Memmingen","where":"19:30 Uhr · Heimspiel · PSD BANK DOME","category":"Sport","source":"https://www.deg-eishockey.de/gamecenter/3cfad10e8349a8886f1c81db44b87085/"}
+  ];
+  for(const e of christmasHighlights)if(e.date>=week&&e.date<=end)automatic.push({...e,label:"Veranstalter · Stand 19.12.2026"});
   if(result[3].status==="fulfilled")for(const h of result[3].value){for(let k=week;k<=end;k=add(k,1))if(k>=h.startDate&&k<=h.endDate)automatic.push({date:k,title:h.name?.find(n=>n.language==="DE")?.text||h.name?.[0]?.text||"Feiertag",where:"Nordrhein-Westfalen",source:"https://www.openholidaysapi.org/de/",label:"OpenHolidays · Feiertagsdaten",impact:1});}
   for(let k=week;k<=end;k=add(k,1))if(k>="2026-11-19"&&k<="2026-12-30"&&k!=="2026-11-22"&&k!=="2026-12-25")automatic.push({date:k,title:"Düsseldorfer Weihnachtsmarkt",where:"Innenstadt / Altstadt",source:"https://www.visitduesseldorf.de/erleben/veranstaltungen/weihnachtsmarkt-duesseldorf",label:"Offizieller Veranstaltungskalender · Saison 2026",impact:1});
   status.textContent="Fußball: "+(football?"Ligaquellen geladen ("+football+"/3)":"Live-Daten nicht erreichbar")+(fallback?" · "+fallback+" gespeicherte offizielle Termine":"")+" · Feiertage: "+(result[3].status==="fulfilled"?"geladen":"nicht verfügbar")+" · Konzerte, Messen und weitere Events: offizielle Kalender prüfen.";
