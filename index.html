@@ -4316,6 +4316,47 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       try{localStorage.setItem(arascoPriceKey(month),JSON.stringify(prices));renderArascoMonthly(true);}
       catch{showMsg("Preise konnten auf diesem Gerät nicht gespeichert werden.");}
     }
+    // Explicit, owner-only import: prices are supplied on-device, never bundled in public source.
+    function importArascoReportPrices(){
+      if(!canViewArascoMonthly())return;
+      const month=$("arascoReportMonth").value;
+      const input=$("arascoPriceImport");
+      const lines=String(input?.value||"").trim().split(/\r?\n|\|/).map(s=>s.trim()).filter(Boolean);
+      if(!/^\d{4}-\d{2}$/.test(month)||lines.shift()!==month){
+        showMsg("Bitte den Monat aus der Importliste auswählen (JJJJ-MM).");return;
+      }
+      const catalog=new Set(ARASCO_ORDER_PRODUCTS.map(p=>p.article));
+      const updates=new Map();
+      let skipped=0;
+      for(const line of lines){
+        const fields=line.split(";").map(s=>s.trim());
+        const [article,piece,carton]=fields;
+        if(fields.length!==3||!/^\d{5}$/.test(article)||updates.has(article)||(!piece&&!carton)){
+          showMsg("Ungültige Importzeile: "+line);return;
+        }
+        const entry={};
+        for(const [unit,value] of [["piece",piece],["carton",carton]]){
+          if(!value)continue;
+          const price=arascoValidPrice(value);
+          if(price===null){showMsg("Ungültiger Preis: "+line);return;}
+          entry[unit]=price;
+        }
+        if(!catalog.has(article)){skipped++;continue;}
+        updates.set(article,entry);
+      }
+      if(!updates.size){showMsg("Keine passenden Arasco-Artikel zum Importieren.");return;}
+      try{
+        const prices=JSON.parse(localStorage.getItem(arascoPriceKey(month))||"{}");
+        if(!prices||typeof prices!=="object"||Array.isArray(prices))throw new Error("Ungültige gespeicherte Preise");
+        if(!confirm(month+": "+updates.size+" passende Artikelpreise (netto) importieren? Nur enthaltene Preise werden ersetzt. "+skipped+" nicht passende Artikel werden übersprungen."))return;
+        for(const [article,entry] of updates){
+          prices[article]={...prices[article],...entry};
+        }
+        localStorage.setItem(arascoPriceKey(month),JSON.stringify(prices));
+        renderArascoMonthly(true);
+        showMsg(updates.size+" Artikelpreise importiert. Andere Preise und Bestellungen bleiben unverändert.");
+      }catch(err){console.error(err);showMsg("Preise konnten auf diesem Gerät nicht importiert werden.");}
+    }
     function clearArascoMonthly(){
       $("arascoMonthlyPanel").classList.add("hidden");
       $("arascoMonthlyPanel").open = false;
@@ -4384,6 +4425,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
         ${report.rows.length?`<div style="margin-top:14px"><div class="row"><strong>Artikelmengen</strong><span class="pill right">${report.rows.length} Artikel</span></div>
           <div class="arascoCompactGrid">${orderedRows.map(productCard).join("")}</div>
           <div class="tiny muted" style="margin-top:8px">Produktbilder sind illustrativ. Umrechnung anhand der Katalog-Packungsgrößen; tatsächliche Liefermengen können abweichen. * Teilsumme bei fehlenden Mengen oder Preisen.</div></div>`:""}
+        <details class="orderHistoryCard" style="margin-top:14px"><summary><strong>Netto-Preise importieren</strong></summary><div class="orderHistoryDetails" style="display:grid;gap:8px"><label class="label" for="arascoPriceImport">Preisliste einfügen (Monat, Artikel;Stückpreis;Kartonpreis)</label><textarea class="input" id="arascoPriceImport" rows="4" placeholder="JJJJ-MM&#10;Artikel;Stückpreis;Kartonpreis"></textarea><button type="button" class="btn" data-import-arasco-prices>Passende Preise übernehmen</button><div class="tiny muted">Nur passende Artikel und enthaltene Preise werden geändert. Netto, nur auf diesem Gerät gespeichert.</div></div></details>
         ${report.rows.length? `<details id="arascoPriceEditor" class="orderHistoryCard" style="margin-top:14px" ${keepPricesOpen===true?"open":""}>
           <summary><strong>Monatspreise eingeben (€)</strong><div class="tiny muted">Je Bestelleinheit, einheitlich netto oder brutto. Nur auf diesem Gerät gespeichert.</div></summary>
           <div class="orderHistoryDetails" style="display:grid;gap:8px">
@@ -8108,7 +8150,7 @@ bruchCache.sort((a, b) => {
     $("supplierOrderSelectedOnly").addEventListener("change", renderSupplierOrderRows);
     $("supplierOrderType").addEventListener("change", () => {resetSupplierOrderForm(true);renderArascoMonthly();});
     $("arascoReportMonth").addEventListener("change",()=>renderArascoMonthly());
-    $("arascoMonthlyContent").addEventListener("click",event=>{if(event.target.closest("[data-save-arasco-prices]"))saveArascoReportPrices();});
+    $("arascoMonthlyContent").addEventListener("click",event=>{if(event.target.closest("[data-save-arasco-prices]"))saveArascoReportPrices();else if(event.target.closest("[data-import-arasco-prices]"))importArascoReportPrices();});
     $("btnArascoReportRefresh").addEventListener("click",()=>{if(canViewArascoMonthly()) loadSupplierOrders();});
     for(const id of ["supplierOrderName","supplierOrderEmail","supplierOrderDeliveryDate","supplierOrderNote","supplierOrderOther"]){
       $(id).addEventListener("input", saveSupplierOrderDraft);
