@@ -937,6 +937,11 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
 #arascoMonthlyPanel .arascoProductMeta{font-size:11px;line-height:1.3;color:var(--muted);overflow-wrap:anywhere}
 #arascoMonthlyPanel [hidden]{display:none!important}
 #arascoMonthlyPanel .arascoUnitPrice{font-size:13px;font-weight:800;line-height:1.35;color:var(--text);padding-top:5px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#arascoMonthlyPanel .arascoCardPriceEditor{border:1px solid var(--line);border-radius:8px;margin-top:3px;padding:6px;min-width:0}
+#arascoMonthlyPanel .arascoCardPriceEditor summary{cursor:pointer;font-size:12px;font-weight:700;overflow-wrap:anywhere}
+#arascoMonthlyPanel .arascoCardPriceFields{display:grid;gap:6px;margin-top:6px;min-width:0}
+#arascoMonthlyPanel .arascoCardPriceFields .input{width:100%;min-width:0;box-sizing:border-box;font-size:16px;padding:6px}
+#arascoMonthlyPanel .arascoCardPriceFields button{min-width:0;font-size:12px;padding:7px;white-space:normal}
 #arascoMonthlyPanel .arascoProductCost{font-size:12px;font-weight:700;margin-top:auto;padding-top:4px;border-top:1px solid var(--line)}
 @media(min-width:700px){#arascoMonthlyPanel .arascoCompactGrid{grid-template-columns:repeat(auto-fit,minmax(185px,1fr))}#arascoMonthlyPanel .arascoProductPhoto{width:55px;height:55px;flex-basis:55px}}
 </style>
@@ -4316,10 +4321,49 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       for(const unit of ["piece","carton"]){
         const p=arascoValidPrice(entry?.[unit]);
         if(p===null)continue;
-        lines.push({value:p,label:unit==="carton"?"Karton":labels[row.article]||"Stück",approx:false});
-        if(f?.[unit]>1)lines.push({value:p/f[unit],label:f.label==="St."?"Stück":f.label,approx:Boolean(f.approx)});
+        const kgPrice=arascoValidPrice(entry?.kgPrice);
+        const exactKg=row.article==="30360"&&unit==="piece"&&kgPrice!==null&&Math.abs(p-kgPrice*15)<0.00005;
+        lines.push({value:p,label:unit==="carton"?"Karton":labels[row.article]||"Stück",approx:exactKg});
+        if(f?.[unit]>1)lines.push({value:exactKg?kgPrice:p/f[unit],label:f.label==="St."?"Stück":f.label,approx:Boolean(f.approx)&&!exactKg});
       }
       return lines;
+    }
+    function arascoCardPriceFields(row,prices){
+      const key=row.article||row.name;
+      const entry=Object.prototype.hasOwnProperty.call(prices,key)?prices[key]:{};
+      const labels={"10151":"Sack","10200":"Sack","30360":"Block","11200":"Kanister"};
+      const needed=["piece","carton"].filter(unit=>row[unit]>0||arascoValidPrice(entry?.[unit])!==null);
+      return (needed.length?needed:["piece","carton"]).map(unit=>{
+        const current=arascoValidPrice(entry?.[unit]);
+        if(row.article==="30360"&&unit==="piece")return {unit,label:"€/kg",value:current===null?"":Number((current/15).toFixed(4)),factor:15};
+        return {unit,label:"€/"+(unit==="carton"?"Karton":labels[row.article]||"Stück"),value:current??"",factor:1};
+      });
+    }
+    function saveArascoCardPrice(button){
+      if(!canViewArascoMonthly())return;
+      const month=$("arascoReportMonth").value;
+      const editor=button.closest("[data-arasco-card-editor]");
+      const key=editor?.dataset.arascoCardEditor;
+      if(!/^\d{4}-\d{2}$/.test(month)||!key)return;
+      const inputs=editor.querySelectorAll("[data-arasco-card-unit]");
+      try{
+        const prices=JSON.parse(localStorage.getItem(arascoPriceKey(month))||"{}");
+        if(!prices||typeof prices!=="object"||Array.isArray(prices))throw Error("Ungültige gespeicherte Preise");
+        const entry=Object.prototype.hasOwnProperty.call(prices,key)?{...prices[key]}:{};
+        for(const input of inputs){
+          const unit=input.dataset.arascoCardUnit;
+          if(!["piece","carton"].includes(unit))continue;
+          const val=arascoValidPrice(input.value);
+          if(input.value.trim()&&val===null){showMsg("Bitte gültige Preise mit maximal 4 Nachkommastellen eingeben.");return;}
+          if(val===null){delete entry[unit];if(key==="30360"&&unit==="piece")delete entry.kgPrice;}
+          else if(key==="30360"&&unit==="piece"){entry.kgPrice=val;entry.piece=Number((val*15).toFixed(4));}
+          else entry[unit]=val;
+        }
+        Object.defineProperty(prices,key,{value:entry,writable:true,enumerable:true,configurable:true});
+        localStorage.setItem(arascoPriceKey(month),JSON.stringify(prices));
+        renderArascoMonthly();
+        showMsg("Preis gespeichert. Monatssumme neu berechnet.");
+      }catch(err){console.error(err);showMsg("Preis konnte auf diesem Gerät nicht gespeichert werden.");}
     }
     function filterArascoReportProducts(){
       if(!canViewArascoMonthly())return;
@@ -4455,6 +4499,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
           <div class="arascoProductMeta">${r.orders} Bestellungen${r.unknown?" · Menge prüfen":""}</div>
           <div class="arascoUnitPrice"><div class="arascoProductMeta">Einzelpreis</div>${unitPrices.length?unitPrices.map(p=>`<div>${p.approx?"ca. ":""}${priceFmt(p.value,p.approx)} € / ${htmlEscape(p.label)}</div>`).join(""):"Preis offen"}</div>
           <div class="arascoProductCost"><div class="arascoProductMeta">Monatssumme</div>${r.orders?(c.known?eur(c.sum)+(c.known<c.needed||r.unknown?" *":""):"Preis offen"):"Nicht bestellt"}</div>
+          <details class="arascoCardPriceEditor" data-arasco-card-editor="${htmlEscape(r.article||r.name)}"><summary>Preis ändern</summary><div class="arascoCardPriceFields">${arascoCardPriceFields(r,prices).map(f=>`<label class="arascoProductMeta">${htmlEscape(f.label)}<input class="input" type="text" inputmode="decimal" aria-label="${htmlEscape(r.name+" "+f.label)}" data-arasco-card-unit="${f.unit}" value="${htmlEscape(f.value)}" placeholder="–"></label>`).join("")}${r.article==="30360"?`<div class="arascoProductMeta">Block ca. 15 kg</div>`:""}<button type="button" class="btn" data-save-arasco-card-price>Speichern</button></div></details>
         </div>`;
       };
       content.innerHTML = `
@@ -8201,7 +8246,7 @@ bruchCache.sort((a, b) => {
     $("supplierOrderType").addEventListener("change", () => {resetSupplierOrderForm(true);renderArascoMonthly();});
     $("arascoReportMonth").addEventListener("change",()=>renderArascoMonthly());
     $("arascoMonthlyContent").addEventListener("input",event=>{if(event.target.id==="arascoProductSearch")filterArascoReportProducts();});
-    $("arascoMonthlyContent").addEventListener("click",event=>{if(event.target.closest("[data-save-arasco-prices]"))saveArascoReportPrices();else if(event.target.closest("[data-import-arasco-prices]"))importArascoReportPrices();});
+    $("arascoMonthlyContent").addEventListener("click",event=>{if(event.target.closest("[data-save-arasco-prices]"))saveArascoReportPrices();else if(event.target.closest("[data-import-arasco-prices]"))importArascoReportPrices();else if(event.target.closest("[data-save-arasco-card-price]"))saveArascoCardPrice(event.target.closest("[data-save-arasco-card-price]"));});
     $("btnArascoReportRefresh").addEventListener("click",()=>{if(canViewArascoMonthly()) loadSupplierOrders();});
     for(const id of ["supplierOrderName","supplierOrderEmail","supplierOrderDeliveryDate","supplierOrderNote","supplierOrderOther"]){
       $(id).addEventListener("input", saveSupplierOrderDraft);
