@@ -942,7 +942,6 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
 #arascoMonthlyPanel .arascoCardPriceFields{display:grid;gap:6px;margin-top:6px;min-width:0}
 #arascoMonthlyPanel .arascoCardPriceFields .input{width:100%;min-width:0;box-sizing:border-box;font-size:16px;padding:6px}
 #arascoMonthlyPanel .arascoCardPriceFields button{min-width:0;font-size:12px;padding:7px;white-space:normal}
-#arascoMonthlyPanel .arascoProductCost{font-size:12px;font-weight:700;margin-top:auto;padding-top:4px;border-top:1px solid var(--line)}
 @media(min-width:700px){#arascoMonthlyPanel .arascoCompactGrid{grid-template-columns:repeat(auto-fit,minmax(185px,1fr))}#arascoMonthlyPanel .arascoProductPhoto{width:55px;height:55px;flex-basis:55px}}
 </style>
 </head>
@@ -4268,27 +4267,6 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       if(!/^\d+(?:\.\d{1,4})?$/.test(str))return null;
       const n=Number(str);return Number.isFinite(n)&&n>=0?n:null;
     }
-    function arascoPriceReport(rows,prices){
-      let total=0,complete=0,partiallyPriced=0;
-      const values=new Map();
-      for(const row of rows){
-        const key=row.article||row.name;
-        const entry=Object.prototype.hasOwnProperty.call(prices,key)?prices[key]:{};
-        let sum=0,known=0,needed=0;
-        for(const unit of ["piece","carton"]){
-          if(row[unit]<=0)continue;
-          needed++;
-          const p=arascoValidPrice(entry?.[unit]);
-          if(p===null)continue;
-          sum+=p*row[unit];known++;
-        }
-        total+=sum;
-        if(needed&&known===needed&&!row.unknown) complete++;
-        if(known) partiallyPriced++;
-        values.set(key,{sum,known,needed});
-      }
-      return {total,complete,partiallyPriced,values};
-    }
     const ARASCO_VOLUME_FACTORS={
         "10151":{piece:25,label:"kg",icon:"wheat",title:"Weizenmehl"},
         "10200":{piece:25,label:"kg",icon:"wheat",title:"Hartweizengrieß"},
@@ -4362,7 +4340,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
         Object.defineProperty(prices,key,{value:entry,writable:true,enumerable:true,configurable:true});
         localStorage.setItem(arascoPriceKey(month),JSON.stringify(prices));
         renderArascoMonthly();
-        showMsg("Preis gespeichert. Monatssumme neu berechnet.");
+        showMsg("Preis gespeichert.");
       }catch(err){console.error(err);showMsg("Preis konnte auf diesem Gerät nicht gespeichert werden.");}
     }
     function filterArascoReportProducts(){
@@ -4465,8 +4443,6 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       const fmt = n=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:3}).format(n);
       const metrics = [["Bestellungen",report.selected.length],["Artikel",report.rows.length],["Stück gesamt",report.piece],["Kartons gesamt",report.carton]];
       const prices=arascoReadPrices(month);
-      const cost=arascoPriceReport(report.rows,prices);
-      const eur=n=>new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(n);
       const keyOrder=["10151","10200","30360","70921","70166","11200"];
       const imagePositions={"10151":"0% 0%","10200":"50% 0%","30360":"100% 0%","70921":"0% 100%","70166":"50% 100%","11200":"100% 100%"};
       const imageAtlas={"10300":[1,0],"10400":[1,1],"10500":[1,2],"10512":[1,3],"10539":[1,4],"10619":[1,5],"10643":[1,6],"10660":[1,7],"10670":[1,8],"10672":[1,8],"10680":[1,9],"10766":[1,10],"10853":[1,11],"10860":[1,12],"10866":[1,13],"11018":[1,14],"11023":[1,15],"11027":[1,16],"11029":[1,17],"11034":[1,18],"11039":[1,19],"11042":[1,20],"11057":[1,21],"11242":[1,22],"11300":[1,23],"20102":[1,24],"20105":[1,25],"30208":[1,26],"30214":[1,27],"30223":[1,28],"30305":[1,29],"30401":[1,30],"30406":[3,8],"30412":[3,7],"30417":[3,9],"30500":[1,31],"30501":[1,32],"30504":[1,33],"30531":[1,34],"30532":[1,35],"30733":[1,29],"31001":[1,36],"31106":[1,37],"31202":[3,15],"40109":[3,10],"40411":[1,29],"40608":[3,11],"50105":[1,38],"50253":[1,39],"50304":[1,41],"50305":[1,41],"50307":[1,41],"50369":[1,41],"50404":[1,41],"50429":[1,41],"61206":[1,40],"63201":[1,40],"63202":[1,40],"64000":[1,40],"64110":[1,40],"64201":[1,40],"64674":[1,40],"64678":[1,42],"64701":[1,42],"64909":[1,41],"64916":[1,41],"65001":[1,40],"65193":[1,40],"65225":[1,40],"70224":[1,43],"70225":[3,14],"70412":[1,45],"70413":[1,44],"70506":[1,46],"70529":[1,46],"70600":[1,47],"70619":[3,12],"70700":[1,48],"70701":[3,13],"70704":[1,48],"70730":[2,0],"70731":[2,1],"70732":[2,2],"71116":[2,3],"71121":[2,4],"71122":[2,4],"71123":[2,4],"80103":[2,5],"80108":[2,6],"80109":[2,7],"80121":[2,8],"80127":[2,9],"80152":[2,10],"80201":[2,11],"80203":[2,12],"80214":[2,13],"80218":[2,14],"80220":[2,15],"80243":[2,16],"80252":[2,17],"80300":[2,18],"80403":[2,19],"80407":[2,20],"90139":[2,21],"90201":[3,7],"90216":[2,22],"90608":[2,23],"90621":[2,23],"90638":[2,21],"90702":[2,24],"90713":[3,0],"90739":[3,1],"90766":[3,2],"90768":[3,3],"90827":[3,4],"91141":[3,5],"91202":[3,6]};
@@ -4482,7 +4458,6 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       const priceFmt=(n,approx)=>new Intl.NumberFormat("de-DE",{minimumFractionDigits:2,maximumFractionDigits:approx?2:4}).format(n);
       const productCard=r=>{
         const v=arascoKnownVolume(r);
-        const c=cost.values.get(r.article||r.name)||{known:0,needed:0,sum:0};
         const unitPrices=arascoUnitPrices(r,prices);
         const pos=Object.prototype.hasOwnProperty.call(imagePositions,r.article)?imagePositions[r.article]:null;
         const atlas=Object.prototype.hasOwnProperty.call(imageAtlas,r.article)?imageAtlas[r.article]:null;
@@ -4498,7 +4473,6 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
           ${v?.partial?`<div class="arascoProductMeta">Bestelleinheiten: ${htmlEscape(raw)}</div>`:""}
           <div class="arascoProductMeta">${r.orders} Bestellungen${r.unknown?" · Menge prüfen":""}</div>
           <div class="arascoUnitPrice"><div class="arascoProductMeta">Einzelpreis</div>${unitPrices.length?unitPrices.map(p=>`<div>${p.approx?"ca. ":""}${priceFmt(p.value,p.approx)} € / ${htmlEscape(p.label)}</div>`).join(""):"Preis offen"}</div>
-          <div class="arascoProductCost"><div class="arascoProductMeta">Monatssumme</div>${r.orders?(c.known?eur(c.sum)+(c.known<c.needed||r.unknown?" *":""):"Preis offen"):"Nicht bestellt"}</div>
           <details class="arascoCardPriceEditor" data-arasco-card-editor="${htmlEscape(r.article||r.name)}"><summary>Preis ändern</summary><div class="arascoCardPriceFields">${arascoCardPriceFields(r,prices).map(f=>`<label class="arascoProductMeta">${htmlEscape(f.label)}<input class="input" type="text" inputmode="decimal" aria-label="${htmlEscape(r.name+" "+f.label)}" data-arasco-card-unit="${f.unit}" value="${htmlEscape(f.value)}" placeholder="–"></label>`).join("")}${r.article==="30360"?`<div class="arascoProductMeta">Block ca. 15 kg</div>`:""}<button type="button" class="btn" data-save-arasco-card-price>Speichern</button></div></details>
         </div>`;
       };
@@ -4509,16 +4483,11 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
           ${metrics.map(([label,value])=>`<div class="item" style="padding:10px;min-width:0"><div class="tiny muted">${label}</div><div style="font-size:23px;font-weight:800;font-variant-numeric:tabular-nums">${fmt(value)}</div></div>`).join("")}
         </div>
 
-        <div class="item" style="margin-top:10px;padding:13px;border-left:3px solid #b98c54">
-          <div class="row"><strong>Warenwert (Schätzung)</strong><span class="pill right">${cost.complete}/${report.rows.length} Artikel vollständig bepreist</span></div>
-          <div style="font-size:27px;font-weight:800;margin-top:3px">${cost.partiallyPriced?eur(cost.total):"–"} </div>
-          <div class="tiny muted">${cost.partiallyPriced?(cost.complete===report.rows.length?"Berechnet mit deinen Monatspreisen.":"Teilsumme – fehlende Preise nicht enthalten."):"Noch keine Preise eingetragen."} Keine Rechnungsbeträge oder automatisch ermittelten Lieferantenpreise.</div>
-        </div>
         </div>
         <div style="margin-top:14px"><div class="row"><strong>Artikelmengen &amp; Preise</strong><span class="pill right" id="arascoSearchCount">${report.rows.length} Artikel</span></div>
           <div class="arascoCompactGrid">${searchableRows.map(productCard).join("")}</div>
           <div id="arascoSearchEmpty" class="item muted" hidden>Keine passenden Artikel gefunden.</div>
-          <div class="tiny muted" style="margin-top:8px">Einzelpreise des ausgewählten Monats. Umrechnung anhand der Katalog-Packungsgrößen; tatsächliche Liefermengen können abweichen. * Teilsumme bei fehlenden Mengen oder Preisen.</div></div>
+          <div class="tiny muted" style="margin-top:8px">Einzelpreise des ausgewählten Monats. Umrechnung anhand der Katalog-Packungsgrößen; tatsächliche Liefermengen können abweichen.</div></div>
         <details class="orderHistoryCard" style="margin-top:14px"><summary><strong>Netto-Preise importieren</strong></summary><div class="orderHistoryDetails" style="display:grid;gap:8px"><label class="label" for="arascoPriceImport">Preisliste einfügen (Monat, Artikel;Stückpreis;Kartonpreis)</label><textarea class="input" id="arascoPriceImport" rows="4" placeholder="JJJJ-MM&#10;Artikel;Stückpreis;Kartonpreis"></textarea><button type="button" class="btn" data-import-arasco-prices>Passende Preise übernehmen</button><div class="tiny muted">Nur passende Artikel und enthaltene Preise werden geändert. Netto, nur auf diesem Gerät gespeichert.</div></div></details>
         ${report.rows.length? `<details id="arascoPriceEditor" class="orderHistoryCard" style="margin-top:14px" ${keepPricesOpen===true?"open":""}>
           <summary><strong>Monatspreise eingeben (€)</strong><div class="tiny muted">Je Bestelleinheit, einheitlich netto oder brutto. Nur auf diesem Gerät gespeichert.</div></summary>
