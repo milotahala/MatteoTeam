@@ -945,6 +945,129 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
 #arascoMonthlyPanel .arascoProductCost{font-size:12px;font-weight:700;margin-top:auto;padding-top:4px;border-top:1px solid var(--line)}
 @media(min-width:700px){#arascoMonthlyPanel .arascoCompactGrid{grid-template-columns:repeat(auto-fit,minmax(185px,1fr))}#arascoMonthlyPanel .arascoProductPhoto{width:55px;height:55px;flex-basis:55px}}
 </style>
+<style id="matteo-graphit-2026">
+
+/* MatteoTeam Graphit dashboard polish — approved 24 Dec 2026.
+   Presentation only; scope to the visible dashboard, never other modules. */
+@media screen {
+  body:has(#appShell:not(.hidden) #viewDashboard:not(.hidden)) {
+    background:radial-gradient(ellipse at 40% -140px,#333842 0,#1d2228 25%,#171b20 67%);
+    color:#f7f8fb;
+  }
+  #appShell:not(.hidden):has(#viewDashboard:not(.hidden)) .topbar {
+    background:linear-gradient(145deg,#292f37,#20252b);
+    border:1px solid #ffffff0f;border-radius:20px;
+    box-shadow:0 7px 22px #0003;padding:13px 15px;gap:8px;
+  }
+  #appShell:not(.hidden):has(#viewDashboard:not(.hidden)) .brand {
+    background:linear-gradient(155deg,#a82b40,#741d31);
+    border:1px solid #ffb8be25;border-radius:12px;
+    box-shadow:inset 0 1px 0 #fff2,0 5px 16px #2704114f;
+  }
+  #appShell:not(.hidden):has(#viewDashboard:not(.hidden)) .title {font-weight:800;letter-spacing:-.7px;color:#f7f8fb}
+  #appShell:not(.hidden):has(#viewDashboard:not(.hidden)) .modernTagline {color:#c1c6ce;letter-spacing:1px;font-weight:600}
+  #appShell:not(.hidden):has(#viewDashboard:not(.hidden)) .subtitle {color:#a7aeb7}
+  #appShell:not(.hidden):has(#viewDashboard:not(.hidden)) .topbar .ghost,
+  #appShell:not(.hidden):has(#viewDashboard:not(.hidden)) .topbar .btnDanger,
+  #appShell:not(.hidden):has(#viewDashboard:not(.hidden)) .modernBell:not(.hiddenByModule) {
+    background:linear-gradient(145deg,#414954,#333943);border:1px solid #ffffff13;
+    color:#f5f7fb;border-radius:13px;box-shadow:none;
+  }
+  #viewDashboard {background:transparent;color:#f7f8fb}
+  #viewDashboard .dashboardHead {
+    background:linear-gradient(125deg,#2c343e,#252b33 70%);
+    border:1px solid #ffffff14;border-radius:19px;
+    padding:16px 15px 14px;margin:0 0 6px;box-shadow:0 6px 14px #0002;
+  }
+  #viewDashboard .dashboardDate {color:#b1bac8;font-weight:700;letter-spacing:1.1px;font-size:11px;margin:0 0 5px}
+  #viewDashboard #dashboardGreeting {color:#f7f8fb;font-size:clamp(20px,5.4vw,27px);line-height:1.15;letter-spacing:-.7px;margin:0}
+  #viewDashboard .modernMetrics {border-color:#ffffff12;margin-top:12px;padding-top:12px;gap:8px}
+  #viewDashboard .modernMetrics>div {gap:3px 7px;border-right:1px solid #ffffff12;padding:0 5px;min-width:0}
+  #viewDashboard .modernMetrics>div:last-child {border-right:0}
+  #viewDashboard .modernMetrics svg {width:17px;height:17px;color:#b3c9e7;flex:none}
+  #viewDashboard .modernMetrics>div:nth-child(2) svg {color:#7ed7ab}
+  #viewDashboard .modernMetrics>div:nth-child(3) svg {color:#e2af6f}
+  #viewDashboard .modernMetrics strong {font-size:23px;line-height:1.05;letter-spacing:-.6px}
+  #viewDashboard .modernMetrics span {font-size:11px;color:#b3bac6;font-weight:600}
+  #viewDashboard .modernSectionHead {margin:19px 2px 10px}
+  #viewDashboard .modernSectionHead h3 {color:#f5f6fb;font-size:17px;font-weight:750;letter-spacing:-.35px}
+  #viewDashboard .modernSectionHead>span {color:#a7b0bd;font-size:11px}
+  #viewDashboard .modernClock {
+    background:linear-gradient(150deg,#303843,#242b33);
+    border:1px solid #ffffff14;border-radius:17px;padding:12px 13px;
+    box-shadow:0 6px 14px #0002;gap:9px;
+  }
+  #viewDashboard .modernClockRow {gap:4px 8px;min-width:0}
+  #viewDashboard .modernClockText>span {color:#bcc5d0;font-size:11px;font-weight:550}
+  #viewDashboard .modernClockText>strong {color:#f7f8fb;font-size:25px;font-weight:700;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums;letter-spacing:-1.6px;margin:2px 0}
+  #viewDashboard .modernClockStatus {color:#b5bdc8;font-size:10px;font-weight:600}
+  #viewDashboard .modernClockStatus.active {color:#a4e7c7}
+  #viewDashboard #modernClockAction {
+    background:linear-gradient(135deg,#9c2c42,#7c2234);border:1px solid #c85c6e55;
+    color:#fff;box-shadow:0 4px 12px #4d152749;border-radius:11px;
+    padding:10px 12px;font-size:12px;font-weight:750;min-height:44px;
+  }
+  #viewDashboard #modernClockAction:disabled {opacity:.55;cursor:not-allowed}
+  #viewDashboard .dashboardApps {background:transparent;border:0;padding:0;gap:9px}
+  #viewDashboard .dashboardApp {
+    background:linear-gradient(145deg,#2e3540,#242a32);border:1px solid #ffffff13;border-radius:16px;
+    box-shadow:0 4px 10px #0003,inset 0 1px 0 #ffffff08;color:#f0f3f8;
+    min-height:105px;padding:12px 4px 10px;gap:9px;font-weight:650;font-size:12px;
+    line-height:1.15;letter-spacing:-.13px;overflow-wrap:anywhere;--icon-bg:linear-gradient(145deg,#cf9175,#834e40);
+    transition:transform .12s,filter .12s;
+  }
+  #viewDashboard .dashboardApp:hover,#viewDashboard .dashboardApp:focus-visible {outline:2px solid #c6d0dc;outline-offset:1px;filter:brightness(1.05)}
+  #viewDashboard .dashboardApp:active {transform:scale(.97)}
+  #viewDashboard .dashboardAppIcon {
+    background:var(--icon-bg);border:1px solid #ffffff22;border-radius:13px;color:white;
+    box-shadow:inset 0 1px 0 #ffffff1a,0 5px 13px #0002;
+    width:43px;height:43px;flex-basis:43px;
+  }
+  #viewDashboard .dashboardAppIcon svg {width:24px;height:24px;stroke-width:1.9}
+  #viewDashboard .dashboardApp[data-dashboard-view="viewWeekly"],#viewDashboard .dashboardApp[data-dashboard-view="viewOrders"] {--icon-bg:linear-gradient(145deg,#438cd3,#235788)}
+  #viewDashboard .dashboardApp[data-dashboard-view="viewStaff"],#viewDashboard .dashboardApp[data-dashboard-view="viewRecipes"],#viewDashboard .dashboardApp[data-dashboard-view="viewInvoice"] {--icon-bg:linear-gradient(145deg,#a187d1,#6a4b9d)}
+  #viewDashboard .dashboardApp[data-dashboard-view="viewInventory"],#viewDashboard .dashboardApp[data-dashboard-view="viewEvents"],#viewDashboard .dashboardApp[data-dashboard-view="viewDocuments"],#viewDashboard .dashboardApp[data-dashboard-view="viewToGoMenu"],#viewDashboard .dashboardApp[data-dashboard-view="viewBruch"] {--icon-bg:linear-gradient(145deg,#d9a153,#97632a)}
+  #viewDashboard .dashboardApp[data-dashboard-view="viewSupplierOrders"],#viewDashboard .dashboardApp[data-dashboard-view="viewTasks"] {--icon-bg:linear-gradient(145deg,#36b1bc,#1f6b8a)}
+  #viewDashboard .dashboardApp[data-dashboard-view="viewTimeClock"],#viewDashboard .dashboardApp[data-dashboard-view="viewUrlaub"],#viewDashboard .dashboardApp[data-dashboard-view="viewHaccp"] {--icon-bg:linear-gradient(145deg,#49b793,#226d55)}
+  #viewDashboard .dashboardApp[data-dashboard-view="viewAnnouncements"] {--icon-bg:linear-gradient(145deg,#7f8bd3,#4e589c)}
+  #viewDashboard .dashboardApp[data-dashboard-view="viewSickLeave"] {--icon-bg:linear-gradient(145deg,#df6172,#983545)}
+  @media(min-width:550px) {
+    #viewDashboard .dashboardApp {min-height:125px;font-size:15px}
+    #viewDashboard .dashboardAppIcon {width:54px;height:54px;flex-basis:54px}
+    #viewDashboard .dashboardAppIcon svg {width:29px;height:29px}
+    #viewDashboard .modernClockText>strong {font-size:30px}
+    #viewDashboard #modernClockAction {font-size:14px;padding:12px 18px}
+  }
+  @media(max-width:800px) {
+    #appShell:not(.hidden):has(#viewDashboard:not(.hidden)) .topbar {padding:12px 10px;flex-wrap:nowrap}
+    #appShell:not(.hidden):has(#viewDashboard:not(.hidden)) .brandWrap {gap:8px;flex:1;min-width:0}
+    #appShell:not(.hidden):has(#viewDashboard:not(.hidden)) .brandWrap>div:last-child {min-width:0}
+    #appShell:not(.hidden):has(#viewDashboard:not(.hidden)) .title {font-size:clamp(16px,4.6vw,21px)}
+    #appShell:not(.hidden):has(#viewDashboard:not(.hidden)) .modernTagline {font-size:9px;white-space:nowrap;letter-spacing:.7px}
+    #appShell:not(.hidden):has(#viewDashboard:not(.hidden)) .subtitle {max-width:100%;font-size:11px;overflow:hidden;text-overflow:ellipsis}
+    #appShell:not(.hidden):has(#viewDashboard:not(.hidden)) .topbar>.row {gap:5px;margin-left:0;flex-wrap:nowrap;flex-shrink:0}
+    #appShell:not(.hidden):has(#viewDashboard:not(.hidden)) .topbar .ghost,
+    #appShell:not(.hidden):has(#viewDashboard:not(.hidden)) .topbar .btnDanger {padding:8px 9px;min-height:40px;font-size:12px}
+    #viewDashboard .dashboardApps {grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+  }
+  @media(max-width:390px) {
+    #viewDashboard .dashboardApp {min-height:98px;font-size:11px}
+    #viewDashboard .dashboardApps {gap:7px}
+    #viewDashboard .modernMetrics span {font-size:10px}
+    #viewDashboard .modernClock {padding:11px}
+    #viewDashboard .modernClockText>strong {font-size:23px}
+    #viewDashboard #modernClockAction {font-size:11px;padding:9px}
+    #appShell:not(.hidden):has(#viewDashboard:not(.hidden)) .topbar {padding:10px 8px}
+    #appShell:not(.hidden):has(#viewDashboard:not(.hidden)) .brand {width:39px;height:39px;flex-basis:39px}
+  }
+  @media(max-width:340px) {
+    #appShell:not(.hidden):has(#viewDashboard:not(.hidden)) .topbar {flex-wrap:wrap}
+    #viewDashboard .modernClock {grid-template-columns:1fr}
+    #viewDashboard #modernClockAction {width:100%}
+  }
+  @media(prefers-reduced-motion:reduce) {#viewDashboard .dashboardApp{transition:none}}
+}
+</style>
 </head>
 <body>
   <div class="app">
