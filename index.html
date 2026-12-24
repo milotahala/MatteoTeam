@@ -1068,6 +1068,42 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
   @media(prefers-reduced-motion:reduce) {#viewDashboard .dashboardApp{transition:none}}
 }
 </style>
+<style id="matteo-smart-search-style">
+/* Compact Matteo Suche: dashboard only, no layout space while closed. */
+@media screen{
+#viewDashboard .dashboardHead{position:relative}
+#viewDashboard .dashboardDate,#viewDashboard #dashboardGreeting{padding-right:52px}
+#matteoSearchLaunch{position:absolute;right:13px;top:13px;width:44px;height:44px;min-width:44px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(145deg,#414954,#333943);border:1px solid #ffffff24;color:#f6f7fb;box-shadow:0 4px 12px #0002;cursor:pointer;padding:0}
+#matteoSearchLaunch svg,#matteoSearchField svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;flex-shrink:0}
+#matteoSearchLaunch:focus-visible,#matteoSearchDialog button:focus-visible{outline:2px solid #e8bec4;outline-offset:2px}
+#matteoSearchDialog:not([open]){display:none!important}
+#matteoSearchDialog{position:fixed;inset:calc(16px + env(safe-area-inset-top,0px)) 0 auto;margin:0 auto;width:min(94vw,540px);max-width:94vw;max-height:calc(100dvh - 45px);overflow:auto;background:linear-gradient(145deg,#303843,#242b33);border:1px solid #ffffff22;border-radius:22px;color:#f5f6fb;padding:17px 15px 13px;box-shadow:0 20px 70px #0007}
+#matteoSearchDialog::backdrop{background:#0b0e13aa;backdrop-filter:blur(4px)}
+#matteoSearchDialog .msHead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:12px}
+#matteoSearchDialog h2{margin:0 0 4px;font-size:20px;letter-spacing:-.6px}
+#matteoSearchDialog .msHelp{font-size:12px;color:#b1bac8;line-height:1.4;margin:0}
+#matteoSearchClose{border:1px solid #ffffff18;background:#ffffff0b;color:#e8edf5;border-radius:11px;width:36px;height:36px;font-size:24px;padding:0;cursor:pointer;flex:none}
+#matteoSearchField{display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid #ffffff1a;background:#171c23;border-radius:12px;color:#b4bdc8;min-height:44px}
+#matteoSearchField:focus-within{border-color:#ca858d;box-shadow:0 0 0 2px #ca858d20}
+#matteoSearchQuery{min-width:0;flex:1;margin:0;border:0;background:transparent;color:#fff;font-size:16px;outline:none;padding:12px 0}
+#matteoSearchQuery::placeholder{color:#9ba6b3}
+#matteoSearchQuery::-webkit-search-cancel-button{display:none}
+#matteoSearchClear{background:#ffffff0b;color:#b8c2ca;width:27px;height:27px;border:0;border-radius:8px;font-size:19px;flex-shrink:0;cursor:pointer;padding:0}
+#matteoSearchChips{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+#matteoSearchChips button{border:1px solid #ffffff16;background:#ffffff09;color:#dbe0e6;border-radius:20px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer}
+#matteoSearchResults{margin-top:11px}
+#matteoSearchResults:empty{margin-top:0}
+#matteoSearchResults .msCount{color:#adbac6;font-size:12px;padding:4px 2px;font-weight:650}
+#matteoSearchResults .msResult{width:100%;display:flex;align-items:center;gap:10px;text-align:left;background:#1f252d;color:#eef2f8;border:1px solid #ffffff11;border-radius:12px;padding:11px 9px;margin-top:6px;cursor:pointer;font:inherit}
+#matteoSearchResults .msLabel{flex:1;min-width:0}
+#matteoSearchResults .msLabel b{display:block;font-size:14px;font-weight:750;overflow-wrap:anywhere}
+#matteoSearchResults .msLabel small{display:block;font-size:11px;color:#a6afbd;margin-top:4px;line-height:1.35;overflow-wrap:anywhere}
+#matteoSearchResults .msValue{font-size:13px;font-weight:750;color:#a5e8c1;max-width:42%;text-align:right;line-height:1.35;white-space:pre-line}
+#matteoSearchResults .msEmpty{font-size:13px;color:#bbc4d0;padding:12px 2px;line-height:1.45}
+#matteoSearchNote{font-size:11px;color:#a7b3bf;margin:10px 0 0;line-height:1.4}
+}
+@media print{#matteoSearchLaunch,#matteoSearchDialog{display:none!important}}
+</style>
 </head>
 <body>
   <div class="app">
@@ -1183,6 +1219,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
         <main class="content">
           <section id="viewDashboard" class="view card">
             <div class="dashboardHead">
+              <button id="matteoSearchLaunch" class="noPrint hidden" type="button" aria-label="Matteo Suche öffnen" title="Matteo Suche"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.7" cy="10.7" r="6.8"/><path d="m16 16 5 5"/></svg></button>
               <div id="dashboardDate" class="dashboardDate"></div>
               <h2 id="dashboardGreeting" class="sectionTitle">Hallo!</h2>
               <div class="sectionSub">Dein Restaurant. Alles im Griff.</div>
@@ -1223,6 +1260,11 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
               <button class="dashboardApp" data-dashboard-view="viewInvoice" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8M8 12h8M8 16h4"/></svg></span><span>Rechnung scannen</span></button>
               <button class="dashboardApp" data-dashboard-view="viewBruch" type="button"><span class="dashboardAppIcon"><svg viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="4" width="16" height="18" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4"/></svg></span><span>Bruchliste</span></button>
             </div>
+            <dialog id="matteoSearchDialog" class="noPrint" aria-labelledby="matteoSearchTitle">
+<div class="msHead"><div><h2 id="matteoSearchTitle">Matteo Suche</h2><p class="msHelp">Artikel, Preise und Funktionen finden</p></div><button id="matteoSearchClose" type="button" aria-label="Suche schließen">×</button></div>
+<div id="matteoSearchField"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.7" cy="10.7" r="6.8"/><path d="m16 16 5 5"/></svg><input id="matteoSearchQuery" type="search" placeholder="Was suchst du?" autocomplete="off" aria-label="Suchbegriff" /><button id="matteoSearchClear" class="hidden" type="button" aria-label="Suche leeren">×</button></div>
+<div id="matteoSearchChips"></div><div id="matteoSearchResults" aria-live="polite"></div><p id="matteoSearchNote"></p>
+</dialog>
             <div class="hidden" aria-hidden="true"><span id="statStaff">0</span><span id="statInventory">0</span><span id="statUrlaub">0</span><span id="statHaccp">0/3</span><span id="haccpTodayBadge"></span><span id="dashHaccpList"></span><span id="dashUrlaubList"></span></div>
           </section>
 
@@ -8117,6 +8159,7 @@ bruchCache.sort((a, b) => {
         weekday:"long", day:"2-digit", month:"long"
       }).format(new Date());
       renderAdminVisibility();
+      matteoSearchBindSession();
       preparePushMessaging();
 
       $("weekPicker").value = mondayOf(todayStr());
@@ -8205,6 +8248,7 @@ bruchCache.sort((a, b) => {
     let logoutInProgress = false;
 
     function showSignedOutScreen(){
+      matteoSearchReset();
       clearArascoMonthly();
       currentUser = null;
       currentProfile = null;      dailyMenuOwner = null;
@@ -8768,9 +8812,137 @@ bruchCache.sort((a, b) => {
 
     $("btnPrint").addEventListener("click", ()=> window.print());
 
+
+    // Compact bilingual lookup. Existing owner-local price store only; no new DB reads/writes.
+    let matteoSearchUid=null;
+    const matteoSearchAliases={viewWeekly:"plan schicht orar plani orari",viewStaff:"staff personal puntor punetore punetoret",viewInventory:"lager stock magazina inventar artikuj",viewSupplierOrders:"arasco porosit porosi furnitor bestellliste",viewTimeClock:"zeit einstempeln ausstempeln ora stempel",viewMyHours:"stunden oret ore",viewAnnouncements:"nachrichten njoftime",viewTasks:"detyrat detyra tasks",viewDailyClosing:"abschluss kasse",viewSickLeave:"krank semure",viewHaccp:"higjiena kontroll temperatur kuhlhaus frigorifer",viewChefKi:"ai assistent asistenti",viewKiTelefon:"telefon phone thirrje",viewOrders:"order porosi",viewDailyMenu:"tagesmenu menuja",viewRestaurantMenu:"speisekarte menu menuja",viewToGoMenu:"takeaway mitnehmen",viewEvents:"fortuna events evente",viewUrlaub:"urlaub pushim pushimet",viewRecipes:"rezepte receta kostot kalkulime",viewBruch:"bruch abfall mbeturina",viewInvoice:"rechnung fatura"};
+    const matteoSearchStop=new Set(["sa","kushton","kushtoj","kushtojne","e","i","te","me","a","ne","qmimi","cmimi","preis","preise","was","kostet","wie","viel","der","die","das","von","fur","fuer","bitte","paguan","paguaj","paguj","paguani","pagun","pagova","haben","wir","ist"]);
+    function matteoSearchNorm(value){return menuSearchText(value).replace(/ß/g,"ss").replace(/[^a-z0-9]+/g," ").trim();}
+    function matteoSearchTokens(value){const t=matteoSearchNorm(value).split(/\s+/).filter(Boolean).slice(0,12),f=t.filter(x=>!matteoSearchStop.has(x));return f.length?f:t;}
+    function matteoSearchDistance(a,b){let prev=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const nx=[i];for(let j=1;j<=b.length;j++)nx[j]=Math.min(prev[j]+1,nx[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=nx;}return prev[b.length];}
+    function matteoSearchScore(query,field){
+      const tokens=matteoSearchTokens(query),words=matteoSearchNorm(field).split(/\s+/).filter(Boolean);
+      if(!tokens.length)return 0;let total=0;
+      for(const token of tokens){let best=0;for(const word of words){
+        if(word===token)best=Math.max(best,8);
+        else if(/^\d+$/.test(token)){if(token.length<5&&word.startsWith(token))best=Math.max(best,5);}
+        else if(token.length>=2&&(word.startsWith(token)||(word.length>=4&&token.startsWith(word))))best=Math.max(best,5);
+        else if(token.length>=4&&Math.abs(token.length-word.length)<=1&&matteoSearchDistance(token,word)<=1)best=Math.max(best,2);
+      }if(!best)return 0;total+=best;}return total;
+    }
+    function matteoSearchAuthorized(){return Boolean(matteoSearchUid&&auth.currentUser?.uid===matteoSearchUid&&currentProfile);}
+    function matteoSearchCanPrices(){return matteoSearchAuthorized()&&canViewArascoMonthly()&&canAccessModule("viewSupplierOrders");}
+    function matteoSearchPriceMonths(){
+      if(!matteoSearchCanPrices())return [];
+      const current=arascoMonthKey(new Date()),prefix="matteo:arasco-report-prices:"+matteoSearchUid+":",months=new Set([current]);
+      try{for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i)||"";if(!key.startsWith(prefix))continue;const month=key.slice(prefix.length);if(/^\d{4}-(0[1-9]|1[0-2])$/.test(month)&&month<=current)months.add(month);}}catch{}
+      return [...months].sort().reverse().map(month=>({month,prices:arascoReadPrices(month)}));
+    }
+    function matteoSearchPrice(product,months){
+      if(!matteoSearchCanPrices())return null;
+      for(const entry of months){const prices=arascoUnitPrices(product,entry.prices);
+        if(prices.length){const fmt=p=>(p.approx?"ca. ":"")+new Intl.NumberFormat("de-DE",{minimumFractionDigits:2,maximumFractionDigits:p.approx?2:4}).format(p.value)+" € / "+p.label;
+        return {month:entry.month,text:prices.map(fmt).join("\n")};}
+      }return null;
+    }
+    function matteoSearchModuleAllowed(button){
+      return Boolean(button&&canAccessModule(button.dataset.dashboardView)&&!button.hidden&&!["hidden","hiddenByModule","hiddenByRole"].some(c=>button.classList.contains(c)));
+    }
+    function matteoSearchModules(query){
+      if(!matteoSearchAuthorized())return [];const found=[];
+      for(const button of document.querySelectorAll("#viewDashboard .dashboardApp[data-dashboard-view]")){
+        const id=button.dataset.dashboardView;if(!matteoSearchModuleAllowed(button))continue;
+        const copy=button.lastElementChild?.cloneNode(true);copy?.querySelectorAll(".urgentBadge,.noticeBadge").forEach(el=>el.remove());
+        const title=(copy?.textContent||"").trim();if(!title)continue;
+        const score=matteoSearchScore(query,title+" "+(matteoSearchAliases[id]||""));
+        if(score)found.push({kind:"module",title,id,score,description:"Funktion öffnen",value:"Öffnen"});
+      }return found;
+    }
+    function matteoSearchFind(query){
+      if(!matteoSearchAuthorized())return [];
+      const modules=matteoSearchModules(query),products=[];
+      if(matteoSearchCanPrices()){
+        const months=matteoSearchPriceMonths();
+        for(const product of ARASCO_ORDER_PRODUCTS){
+          const score=matteoSearchScore(query,arascoProductSearchText(product));if(!score)continue;
+          const price=matteoSearchPrice(product,months),title=ARASCO_VOLUME_FACTORS[product.article]?.title||product.name;
+          products.push({kind:"arasco",title,product,score:score+(price?0.25:0)+(product.article==="30360"?0.1:0),price,description:"Arasco · "+product.article+(price?" · "+price.month+" · Gerät":" · Kein Preis gespeichert"),value:price?.text||"Preis offen"});
+        }
+      }
+      if(canAccessModule("viewInventory")&&Array.isArray(inventoryCache)){
+        for(const item of inventoryCache){
+          if(!item?.name)continue;
+          if(matteoSearchCanPrices()&&item.article&&ARASCO_ORDER_PRODUCTS.some(p=>String(p.article)===String(item.article)))continue;
+          const score=matteoSearchScore(query,arascoProductSearchText({name:item.name,article:item.article||""})+" "+(item.category||""));
+          if(score)products.push({kind:"inventory",title:item.name,score,item:{name:item.name},description:"Inventar",value:"Öffnen"});
+        }
+      }
+      return [...modules,...products].sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title,"de")).slice(0,20);
+    }
+    function matteoSearchClearResults(){
+      $("matteoSearchQuery").value="";$("matteoSearchResults").replaceChildren();$("matteoSearchClear").classList.add("hidden");$("matteoSearchNote").textContent="";
+    }
+    function matteoSearchReset(){
+      matteoSearchUid=null;$("matteoSearchLaunch").classList.add("hidden");const dialog=$("matteoSearchDialog");if(dialog.open)dialog.close();matteoSearchClearResults();$("matteoSearchChips").replaceChildren();
+    }
+    function matteoSearchBindSession(){
+      matteoSearchUid=auth.currentUser?.uid||null;$("matteoSearchLaunch").classList.toggle("hidden",!matteoSearchAuthorized());
+    }
+    function matteoSearchClose(){const dialog=$("matteoSearchDialog");if(dialog.open)dialog.close();matteoSearchClearResults();}
+    function matteoSearchOpenResult(hit){
+      if(!matteoSearchAuthorized())return;
+      if(hit.kind==="module"){
+        const target=[...document.querySelectorAll("#viewDashboard .dashboardApp[data-dashboard-view]")].find(b=>b.dataset.dashboardView===hit.id);
+        if(!matteoSearchModuleAllowed(target))return;
+        matteoSearchClose();target.click();return;
+      }
+      if(hit.kind==="arasco"){
+        if(!matteoSearchCanPrices())return;
+        // Never switch supplier or reset an existing order draft just to open a price.
+        if($("supplierOrderType").value!=="arasco"){
+          $("matteoSearchNote").textContent="Dein aktueller Bestellentwurf bleibt unverändert. Der gespeicherte Preis steht hier; für die Artikelkarte bitte Arasco in der Bestellliste auswählen.";return;
+        }
+        matteoSearchClose();openView("viewSupplierOrders");$("arascoReportMonth").value=hit.price?.month||arascoMonthKey(new Date());renderArascoMonthly();
+        const field=$("arascoProductSearch");
+        if(field){field.value=hit.product.article;filterArascoReportProducts();$("arascoMonthlyPanel").open=true;$("arascoMonthlyPanel").scrollIntoView({block:"start"});}
+        return;
+      }
+      if(hit.kind==="inventory"&&canAccessModule("viewInventory")){
+        matteoSearchClose();openView("viewInventory");$("inventoryCategoryFilter").value="Alle";$("inventorySearch").value=hit.item.name;renderInventory();$("inventorySearch").scrollIntoView({block:"center"});
+      }
+    }
+    function matteoSearchRender(){
+      const query=$("matteoSearchQuery").value.trim(),result=$("matteoSearchResults");result.replaceChildren();$("matteoSearchClear").classList.toggle("hidden",!query);
+      if(!matteoSearchAuthorized()){matteoSearchReset();return;}if(!query)return;
+      const matches=matteoSearchFind(query);
+      if(!matches.length){const empty=document.createElement("div");empty.className="msEmpty";empty.textContent="Keine Treffer. Versuche Artikelname, Artikelnummer oder Funktion.";result.append(empty);return;}
+      const count=document.createElement("div");count.className="msCount";count.textContent=matches.length+" Treffer";result.append(count);
+      for(const hit of matches){
+        const button=document.createElement("button");button.type="button";button.className="msResult";
+        const label=document.createElement("span");label.className="msLabel";
+        const name=document.createElement("b");name.textContent=hit.title;const desc=document.createElement("small");desc.textContent=hit.description;label.append(name,desc);
+        const value=document.createElement("span");value.className="msValue";value.textContent=hit.value;
+        button.append(label,value);button.addEventListener("click",()=>matteoSearchOpenResult(hit));result.append(button);
+      }
+    }
+    $("matteoSearchLaunch").addEventListener("click",()=>{
+      if(!matteoSearchAuthorized())return;matteoSearchClearResults();
+      const chips=$("matteoSearchChips");chips.replaceChildren();
+      for(const word of matteoSearchCanPrices()?["Gouda","Miell","HACCP","Plan"]:["HACCP","Plan","Inventar"]){const chip=document.createElement("button");chip.type="button";chip.textContent=word;chip.addEventListener("click",()=>{$("matteoSearchQuery").value=word;matteoSearchRender();});chips.append(chip);}
+      $("matteoSearchNote").textContent=matteoSearchCanPrices()?"Gespeicherte Einzelpreise mit Preis-Monat, nur auf diesem Gerät. Keine automatisch ermittelten Rechnungs- oder Lieferantenpreise.":"Nur freigegebene Funktionen und Inventarartikel.";
+      const dialog=$("matteoSearchDialog");if(!dialog.open)dialog.showModal();$("matteoSearchQuery").focus();
+    });
+    $("matteoSearchClose").addEventListener("click",matteoSearchClose);
+    $("matteoSearchDialog").addEventListener("close",()=>{matteoSearchClearResults();if(matteoSearchAuthorized())$("matteoSearchLaunch").focus();});
+    $("matteoSearchDialog").addEventListener("click",e=>{const dialog=$("matteoSearchDialog");if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)matteoSearchClose();}});
+    $("matteoSearchQuery").addEventListener("input",matteoSearchRender);
+    $("matteoSearchClear").addEventListener("click",()=>{$("matteoSearchQuery").value="";matteoSearchRender();$("matteoSearchQuery").focus();});
+    $("matteoSearchQuery").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();$("matteoSearchResults").querySelector("button")?.click();}});
+
     const eventModule = setupEvents({canUse:()=>Boolean(auth.currentUser && currentProfile && canAccessModule("viewEvents")), canEdit:()=>Boolean(auth.currentUser && isSuperAdmin()), owner:()=>auth.currentUser?.uid});
     const resetInvoice = setupInvoice({canUse: () => Boolean(auth.currentUser && isSuperAdmin()), preparePhoto});
     onAuthStateChanged(auth, async (user)=>{
+      matteoSearchReset();
       chefReset();
       resetInvoice();
       currentUser = user || null;
