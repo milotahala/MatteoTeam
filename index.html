@@ -2048,7 +2048,19 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
                 <label>Titel <input name="title" maxlength="80" required></label>
                 <label>Design <select name="design"><option>Matteo Rot</option><option>Trattoria Grün</option><option>Schwarz-Weiß</option></select></label>
                 <label>Schriftart <select name="font"><option>Georgia</option><option>Arial</option><option>Times New Roman</option></select></label>
-                <label>Rahmen <select name="frame"><option value="classic">Klassisch · Doppellinie</option><option value="bistro">Bistro · Runde Ecken</option><option value="modern">Modern · Klare Linien</option></select></label>
+                <label>Rahmen <select name="frame"><option value="classic">Klassisch · Doppellinie</option><option value="bistro">Bistro · Runde Ecken</option><option value="modern">Modern · Klare Linien</option><option value="plain">Matteo · A4 ohne Rahmen</option></select></label>
+                <div style="border:1px solid #8994a45c;border-radius:12px;padding:12px;margin:12px 0">
+                  <strong>📷 Tageskarte aus Foto</strong>
+                  <label style="margin-top:8px">Foto auswählen oder aufnehmen <input id="dailyMenuPhoto" type="file" accept="image/*"></label>
+                  <button class="btn" type="button" id="dailyMenuScan">Foto lesen (OCR)</button>
+                  <p class="tiny muted" id="dailyMenuScanStatus" role="status">Die Texterkennung läuft kostenlos auf diesem Gerät. Beim ersten Mal werden Sprachdaten geladen.</p>
+                  <div id="dailyMenuScanReview" hidden>
+                    <label>Erkannter Text – bei Bedarf korrigieren <textarea id="dailyMenuScanText" rows="9" style="width:100%;box-sizing:border-box"></textarea></label>
+                    <label>Import <select id="dailyMenuScanMode"><option value="replace">Entwurf ersetzen</option><option value="append">Gerichte hinzufügen</option></select></label>
+                    <button class="btn" type="button" id="dailyMenuApplyScan">In den Entwurf übernehmen</button>
+                    <p class="tiny muted">Danach Namen, Allergene, Extras und Preise einzeln prüfen. Online wird nichts automatisch geändert.</p>
+                  </div>
+                </div>
                 <div id="dailyMenuDishes"></div>
                 <button class="btn" id="dailyMenuAdd" type="button">Gericht hinzufügen</button>
                 <button class="btn" type="submit">Entwurf speichern</button>
@@ -2934,6 +2946,19 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       .dailyPaper[data-frame="classic"]{border:6px double var(--ink)}
       .dailyPaper[data-frame="bistro"]{border-radius:24px}
       .dailyPaper[data-frame="modern"]{border-width:5px 1px 5px}
+      .dailyPaper[data-frame="plain"]{border:0;background:#fff;color:#161616;padding:clamp(20px,5vw,48px)}
+      .dailyPaper[data-frame="plain"] header{border:0;margin-bottom:clamp(28px,6vw,52px)}
+      .dailyPaper[data-frame="plain"] .dailyBrand{display:block;color:var(--ink);font:italic 600 clamp(35px,8vw,60px)/1.1 Georgia,serif;letter-spacing:0;text-transform:none}
+      .dailyPaper[data-frame="plain"] .dailyBrandSub{display:block;font:16px Arial,sans-serif}
+      .dailyPaper[data-frame="plain"] h1{font-size:clamp(22px,4vw,30px);text-transform:uppercase;margin-top:30px}
+      .dailyPaper[data-frame="plain"] article,.dailyPaper[data-frame="plain"] article:last-child{padding:15px 0;border:0;text-align:left}
+      .dailyPaper[data-frame="plain"] .dailyDishHeading{display:flex;justify-content:space-between}
+      .dailyPaper[data-frame="plain"] .dailyDishHeading strong{font-size:inherit}
+      .dailyPaper[data-frame="plain"] article.dailyExtra{padding:8px 0 8px 12px;font-size:.94em}
+      .dailyPaper article.dailyExtra .dailyDishHeading strong{font-weight:400}
+      .dailyPaper .dailyFoot{text-align:right;font-size:.72em;margin-top:32px}
+      @media print{.dailyPaper[data-frame="plain"]{min-height:265mm;padding:12mm 8mm}.dailyPaper[data-frame="plain"] .dailyFoot{margin-top:25mm}}
+
       .dailyPaper header{text-align:center;border-bottom:1px solid var(--ink);padding-bottom:18px;margin-bottom:18px}
       .dailyPaper .dailyBrand{font-size:.78em;letter-spacing:.13em;text-transform:uppercase}
       .dailyPaper h1{font:700 clamp(26px,5vw,42px)/1.12 var(--font);margin:8px 0 0}
@@ -2983,20 +3008,21 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
     function dailyMenuMarkup(menu){
       const [ink, paper] = dailyMenuThemes.get(menu.design) || dailyMenuThemes.get("Matteo Rot");
       const font = dailyMenuFonts.has(menu.font) ? menu.font : "Georgia";
-      const frame = ["classic", "bistro", "modern"].includes(menu.frame) ? menu.frame : "classic";
+      const frame = ["classic", "bistro", "modern", "plain"].includes(menu.frame) ? menu.frame : "classic";
       const namedDishes = menu.dishes.filter(dish => dish.name);
-      const layout = namedDishes.length > 0 && namedDishes.length <= 2 ? " dailyPaperShort" : "";
+      const layout = frame !== "plain" && namedDishes.length > 0 && namedDishes.length <= 2 ? " dailyPaperShort" : "";
       const dishes = namedDishes.map(({name, description, allergens, price:rawPrice}) => {
-          const price = /^[0-9]{1,6}([.,][0-9]{1,2})?$/.test(rawPrice) ? dailyMenuPrice.format(Number(rawPrice.replace(",", "."))) : rawPrice;
-          return `<article>
-            <div class="dailyDishHeading"><strong>${htmlEscape(name)}</strong>${price ? `<span class="dailyDishPrice">${htmlEscape(price)}</span>` : ""}</div>
+          const extra = /^(?:mit\s+)?extra\b/i.test(name);
+          const price = /^[0-9]{1,6}([.,][0-9]{1,2})?$/.test(rawPrice) ? dailyMenuPrice.format(Number(String(rawPrice).replace(",", "."))) : rawPrice;
+          return `<article${extra ? ' class="dailyExtra"' : ""}>
+            <div class="dailyDishHeading"><strong>${htmlEscape(name)}${frame === "plain" && allergens ? ` <small style="font-weight:400">${htmlEscape(allergens)}</small>` : ""}</strong>${price ? `<span class="dailyDishPrice">${extra ? "+ " : ""}${htmlEscape(frame === "plain" ? String(price).replace(/\s*€$/, "") : price)}</span>` : ""}</div>
             ${description ? `<p>${htmlEscape(description)}</p>` : ""}
-            ${allergens ? `<p class="dailyAllergens">Allergene: ${htmlEscape(allergens)}</p>` : ""}
+            ${allergens && frame !== "plain" ? `<p class="dailyAllergens">Allergene: ${htmlEscape(allergens)}</p>` : ""}
           </article>`;
         }).join("");
       return `<div class="dailyPaper${layout}" data-frame="${frame}" style="--ink:${ink};--paper:${paper};--font:'${font}'">
-        <header><span class="dailyBrand">Pizzeria Ristorante Matteo</span><h1>${htmlEscape(menu.title.trim() || "Tageskarte")}</h1></header>
-        <div class="dailyDishes">${dishes}</div>
+        <header>${frame === "plain" ? '<span class="dailyBrand">Matteo</span><span class="dailyBrandSub">Pizzeria · Ristorante</span>' : '<span class="dailyBrand">Pizzeria Ristorante Matteo</span>'}<h1>${htmlEscape(menu.title.trim() || "Tageskarte")}</h1></header>
+        <div class="dailyDishes">${dishes}</div>${frame === "plain" ? '<p class="dailyFoot">Alle Preisangaben sind in €</p>' : ""}
       </div>`;
     }
 
@@ -3008,6 +3034,9 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       if(!auth.currentUser) return;
       dailyMenuOwner = auth.currentUser.uid;
       dailyMenuForm.reset();
+      $("dailyMenuScanReview").hidden=true;
+      $("dailyMenuScanText").value="";
+      $("dailyMenuScanStatus").textContent="Die Texterkennung läuft kostenlos auf diesem Gerät. Beim ersten Mal werden Sprachdaten geladen.";
       let saved;
       $("dailyMenuStatus").textContent = "Der Entwurf wird auf diesem Gerät gespeichert.";
       try{
@@ -3023,7 +3052,108 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       updateDailyMenuPreview();
     }
 
-    $("dailyMenuAdd").onclick = () => addDailyMenuDish().focus();
+
+    function parseDailyMenuPhoto(raw){
+  const dishes=[], unpriced=[], pending=[];
+  const cleaned=String(raw).split(/\r?\n/).map(line=>line.trim().replace(/\s+/g," ")).filter(Boolean);
+  const ignored=/^(?:matteo|pizzeria\s*[·•.-]?\s*ristorante|tageskarte|alle\s+preisangaben.*)$/i;
+  const priceEnd=/(?:^|\s)(\+?\s*\d{1,6}[,.]\s*\d{2})\s*€?\s*$/;
+  function dishFrom(text,price){
+    let label=text.trim().replace(/[.·…\s]{2,}$/,"").trim();
+    const codes=label.match(/\s+([A-Z](?:\s*,\s*[A-Z0-9]{1,3})*|\d{1,2}(?:\s*,\s*[A-Z0-9]{1,3})+)$/);
+    if(codes) label=label.slice(0,codes.index).trim();
+    return {name:label,description:"",allergens:codes?codes[1].replace(/\s*,\s*/g,", "):"",price:String(price).replace(/[+\s]/g,"").replace(".",",")};
+  }
+  for(const line of cleaned){
+    if(ignored.test(line))continue;
+    const match=line.match(priceEnd);
+    if(!match){pending.push(line);continue;}
+    const label=line.slice(0,match.index).trim();
+    if(label){
+      if(pending.length) unpriced.push(...pending.splice(0));
+      dishes.push(dishFrom(label,match[1]));
+    }else if(pending.length===1){
+      dishes.push(dishFrom(pending.shift(),match[1]));
+    }else{
+      // Ambiguous columns: leave the lines for human correction instead of guessing.
+      unpriced.push(...pending.splice(0),line);
+    }
+  }
+  unpriced.push(...pending);
+  return {dishes:dishes.filter(d=>d.name),unpriced};
+}
+    let dailyMenuOcrLoader;
+    function loadDailyMenuOcr(){
+      if(window.Tesseract) return Promise.resolve(window.Tesseract);
+      if(!dailyMenuOcrLoader) dailyMenuOcrLoader = new Promise((resolve,reject)=>{
+        const script=document.createElement("script");
+        script.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+        script.onload=()=>window.Tesseract ? resolve(window.Tesseract) : reject(new Error("OCR unavailable"));
+        script.onerror=()=>{script.remove();reject(new Error("OCR download failed"));};
+        document.head.append(script);
+      }).catch(error=>{dailyMenuOcrLoader=null;throw error;});
+      return dailyMenuOcrLoader;
+    }
+    $("dailyMenuScan").onclick=async()=>{
+      if(!isSuperAdmin() || !auth.currentUser)return;
+      const owner=auth.currentUser.uid;
+      const file=$("dailyMenuPhoto").files[0];
+      const status=$("dailyMenuScanStatus"),button=$("dailyMenuScan");
+      if(!file){status.textContent="Bitte zuerst ein Foto auswählen.";return;}
+      if(file.size>25*1024*1024){status.textContent="Bitte ein Bild mit maximal 25 MB wählen.";return;}
+      button.disabled=true;
+      $("dailyMenuApplyScan").disabled=true;
+      let worker;
+      try{
+        status.textContent="Texterkennung wird geladen …";
+        const ocr=await loadDailyMenuOcr();
+        worker=await ocr.createWorker("deu",1,{logger:message=>{
+          if(message.status==="recognizing text")status.textContent="Foto wird gelesen … "+Math.round(message.progress*100)+" %";
+        }});
+        await worker.setParameters({tessedit_pageseg_mode:"6"});
+        const result=await worker.recognize(file);
+        if(auth.currentUser?.uid!==owner || !isSuperAdmin())return;
+        $("dailyMenuScanText").value=result.data.text.trim();
+        $("dailyMenuScanReview").hidden=false;
+        const parsed=parseDailyMenuPhoto(result.data.text);
+        status.textContent=parsed.dishes.length+" Preiszeilen erkannt. Bitte den Text prüfen und fehlende Zeilen ergänzen.";
+      }catch(error){
+        console.error(error);
+        if(auth.currentUser?.uid===owner){
+          $("dailyMenuScanReview").hidden=false;
+          status.textContent="Foto konnte nicht gelesen werden. Bitte Internetverbindung prüfen, ein JPG/PNG versuchen oder den Text im Feld eingeben.";
+        }
+      }finally{
+        if(worker)try{await worker.terminate();}catch(error){console.warn(error);}
+        button.disabled=false;
+        $("dailyMenuApplyScan").disabled=false;
+      }
+    };
+    $("dailyMenuApplyScan").onclick=()=>{
+      if(!isSuperAdmin() || !auth.currentUser || dailyMenuOwner!==auth.currentUser.uid)return;
+      const status=$("dailyMenuScanStatus");
+      const {dishes,unpriced}=parseDailyMenuPhoto($("dailyMenuScanText").value);
+      if(!dishes.length){status.textContent="Keine Preiszeile gefunden. Bitte pro Zeile Gericht und Preis angeben, z. B. Pasta 11,50.";return;}
+      if(unpriced.length){
+        status.textContent="Nicht zugeordnete Zeilen: "+unpriced.join(" | ")+". Bitte prüfen. Sie werden nicht automatisch übernommen.";
+        if(!confirm("Einige Zeilen konnten nicht zugeordnet werden. Nur die "+dishes.length+" erkannten Preiszeilen übernehmen?"))return;
+      }
+      const replace=$("dailyMenuScanMode").value==="replace";
+      if(replace && dailyMenuValues().dishes.some(d=>d.name) && !confirm("Den aktuellen Entwurf durch "+dishes.length+" erkannte Zeilen ersetzen? Online bleibt unverändert."))return;
+      if(replace){
+        $("dailyMenuDishes").replaceChildren();
+        dailyMenuForm.elements.namedItem("frame").value="plain";
+      }
+      else for(const row of Array.from($("dailyMenuDishes").children)){
+        if(Array.from(row.querySelectorAll("[data-dish]")).every(input=>!input.value.trim()))row.remove();
+      }
+      dishes.forEach(dish=>addDailyMenuDish(dish));
+      updateDailyMenuPreview();
+      status.textContent=dishes.length+" Zeilen übernommen. Bitte alle Preise, Allergene und Extras prüfen, dann speichern oder drucken.";
+      $("dailyMenuDishes").scrollIntoView({behavior:"smooth",block:"start"});
+    };
+
+    $("dailyMenuAdd").onclick = () => {if(isSuperAdmin()) {addDailyMenuDish().focus();updateDailyMenuPreview();}};
     dailyMenuForm.addEventListener("input", updateDailyMenuPreview);
     dailyMenuForm.addEventListener("submit", event => {
       event.preventDefault();
