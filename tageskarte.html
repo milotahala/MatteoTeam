@@ -13,6 +13,19 @@
       .dailyPaper[data-frame="classic"]{border:6px double var(--ink)}
       .dailyPaper[data-frame="bistro"]{border-radius:24px}
       .dailyPaper[data-frame="modern"]{border-width:5px 1px 5px}
+      .dailyPaper[data-frame="plain"]{border:0;background:#fff;color:#161616;padding:clamp(20px,5vw,48px)}
+      .dailyPaper[data-frame="plain"] header{border:0;margin-bottom:clamp(28px,6vw,52px)}
+      .dailyPaper[data-frame="plain"] .dailyBrand{display:block;color:var(--ink);font:italic 600 clamp(35px,8vw,60px)/1.1 Georgia,serif;letter-spacing:0;text-transform:none}
+      .dailyPaper[data-frame="plain"] .dailyBrandSub{display:block;font:16px Arial,sans-serif}
+      .dailyPaper[data-frame="plain"] h1{font-size:clamp(22px,4vw,30px);text-transform:uppercase;margin-top:30px}
+      .dailyPaper[data-frame="plain"] article,.dailyPaper[data-frame="plain"] article:last-child{padding:15px 0;border:0;text-align:left}
+      .dailyPaper[data-frame="plain"] .dailyDishHeading{display:flex;justify-content:space-between}
+      .dailyPaper[data-frame="plain"] .dailyDishHeading strong{font-size:inherit}
+      .dailyPaper[data-frame="plain"] article.dailyExtra{padding:8px 0 8px 12px;font-size:.94em}
+      .dailyPaper article.dailyExtra .dailyDishHeading strong{font-weight:400}
+      .dailyPaper .dailyFoot{text-align:right;font-size:.72em;margin-top:32px}
+      @media print{.dailyPaper[data-frame="plain"]{min-height:265mm;padding:12mm 8mm}.dailyPaper[data-frame="plain"] .dailyFoot{margin-top:25mm}}
+
       .dailyPaper header{text-align:center;border-bottom:1px solid var(--ink);padding-bottom:18px;margin-bottom:18px}
       .dailyPaper .dailyBrand{font-size:.78em;letter-spacing:.13em;text-transform:uppercase}
       .dailyPaper h1{font:700 clamp(26px,5vw,42px)/1.12 var(--font);margin:8px 0 0}
@@ -49,20 +62,21 @@
     function dailyMenuMarkup(menu){
       const [ink, paper] = dailyMenuThemes.get(menu.design) || dailyMenuThemes.get("Matteo Rot");
       const font = dailyMenuFonts.has(menu.font) ? menu.font : "Georgia";
-      const frame = ["classic", "bistro", "modern"].includes(menu.frame) ? menu.frame : "classic";
+      const frame = ["classic", "bistro", "modern", "plain"].includes(menu.frame) ? menu.frame : "classic";
       const namedDishes = menu.dishes.filter(dish => dish.name);
-      const layout = namedDishes.length > 0 && namedDishes.length <= 2 ? " dailyPaperShort" : "";
+      const layout = frame !== "plain" && namedDishes.length > 0 && namedDishes.length <= 2 ? " dailyPaperShort" : "";
       const dishes = namedDishes.map(({name, description, allergens, price:rawPrice}) => {
-          const price = /^[0-9]{1,6}([.,][0-9]{1,2})?$/.test(rawPrice) ? dailyMenuPrice.format(Number(rawPrice.replace(",", "."))) : rawPrice;
-          return `<article>
-            <div class="dailyDishHeading"><strong>${htmlEscape(name)}</strong>${price ? `<span class="dailyDishPrice">${htmlEscape(price)}</span>` : ""}</div>
+          const extra = /^(?:mit\s+)?extra\b/i.test(name);
+          const price = /^[0-9]{1,6}([.,][0-9]{1,2})?$/.test(rawPrice) ? dailyMenuPrice.format(Number(String(rawPrice).replace(",", "."))) : rawPrice;
+          return `<article${extra ? ' class="dailyExtra"' : ""}>
+            <div class="dailyDishHeading"><strong>${htmlEscape(name)}${frame === "plain" && allergens ? ` <small style="font-weight:400">${htmlEscape(allergens)}</small>` : ""}</strong>${price ? `<span class="dailyDishPrice">${extra ? "+ " : ""}${htmlEscape(frame === "plain" ? String(price).replace(/\s*€$/, "") : price)}</span>` : ""}</div>
             ${description ? `<p>${htmlEscape(description)}</p>` : ""}
-            ${allergens ? `<p class="dailyAllergens">Allergene: ${htmlEscape(allergens)}</p>` : ""}
+            ${allergens && frame !== "plain" ? `<p class="dailyAllergens">Allergene: ${htmlEscape(allergens)}</p>` : ""}
           </article>`;
         }).join("");
       return `<div class="dailyPaper${layout}" data-frame="${frame}" style="--ink:${ink};--paper:${paper};--font:'${font}'">
-        <header><span class="dailyBrand">Pizzeria Ristorante Matteo</span><h1>${htmlEscape(menu.title.trim() || "Tageskarte")}</h1></header>
-        <div class="dailyDishes">${dishes}</div>
+        <header>${frame === "plain" ? '<span class="dailyBrand">Matteo</span><span class="dailyBrandSub">Pizzeria · Ristorante</span>' : '<span class="dailyBrand">Pizzeria Ristorante Matteo</span>'}<h1>${htmlEscape(menu.title.trim() || "Tageskarte")}</h1></header>
+        <div class="dailyDishes">${dishes}</div>${frame === "plain" ? '<p class="dailyFoot">Alle Preisangaben sind in €</p>' : ""}
       </div>`;
     }
 
