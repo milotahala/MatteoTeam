@@ -3142,7 +3142,6 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       if(replace && dailyMenuValues().dishes.some(d=>d.name) && !confirm("Den aktuellen Entwurf durch "+dishes.length+" erkannte Zeilen ersetzen? Online bleibt unverändert."))return;
       if(replace){
         $("dailyMenuDishes").replaceChildren();
-        dailyMenuForm.elements.namedItem("frame").value="plain";
       }
       else for(const row of Array.from($("dailyMenuDishes").children)){
         if(Array.from(row.querySelectorAll("[data-dish]")).every(input=>!input.value.trim()))row.remove();
@@ -3155,6 +3154,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
 
     $("dailyMenuAdd").onclick = () => {if(isSuperAdmin()) {addDailyMenuDish().focus();updateDailyMenuPreview();}};
     dailyMenuForm.addEventListener("input", updateDailyMenuPreview);
+    dailyMenuForm.addEventListener("change", updateDailyMenuPreview);
     dailyMenuForm.addEventListener("submit", event => {
       event.preventDefault();
       if(!isSuperAdmin() || !auth.currentUser) return;
@@ -3277,6 +3277,10 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       #dailyPrintBar{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:#fff;border-bottom:1px solid #ccc}
       #dailyPrintBar button{background:#fff;color:#222;border:1px solid #aaa;border-radius:10px;padding:12px 10px;font-size:15px;font-weight:700;min-height:44px}
       #dailyPrintBar button[data-action="print"]{background:#802333;color:#fff;border-color:#802333}
+      #dailyPrintSettings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;margin-top:4px}
+      #dailyPrintSettings label{display:grid;gap:4px;color:#333;font-size:12px;font-weight:700;min-width:0}
+      #dailyPrintSettings select{width:100%;min-width:0;box-sizing:border-box;font:14px system-ui;color:#222;background:#fff;border:1px solid #b8b8b8;border-radius:8px;padding:8px 4px;min-height:44px}
+      @media(max-width:480px){#dailyPrintSettings{grid-template-columns:1fr 1fr}#dailyPrintSettings label:first-child{grid-column:1/-1}}
       #dailyPrintStatus{margin:0;padding:8px 12px;font-size:13px;background:#fff}
       #dailyPrintContent{width:min(100%,760px);box-sizing:border-box;margin:12px auto;padding:10px 12px calc(20px + env(safe-area-inset-bottom))}
       @media print{
@@ -3295,7 +3299,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
     dailyPrintOverlay.setAttribute("role","dialog");
     dailyPrintOverlay.setAttribute("aria-modal","true");
     dailyPrintOverlay.setAttribute("aria-label","Tageskarte Druckvorschau");
-    dailyPrintOverlay.innerHTML='<div id="dailyPrintBar"><button type="button" data-action="back">← Zurück</button><button type="button" data-action="print">Drucken / Teilen</button><button type="button" data-action="pdf">PDF speichern</button></div><p id="dailyPrintStatus" role="status">Auf dem iPhone im Teilen-Menü „Drucken“ auswählen.</p><div id="dailyPrintContent"></div>';
+    dailyPrintOverlay.innerHTML='<div id="dailyPrintBar"><button type="button" data-action="back">← Zurück</button><button type="button" data-action="print">Drucken / Teilen</button><button type="button" data-action="pdf">PDF speichern</button><div id="dailyPrintSettings"><label>Rahmen <select data-menu-setting="frame"><option value="classic">Klassisch · Doppellinie</option><option value="bistro">Bistro · Runde Ecken</option><option value="modern">Modern · Klare Linien</option><option value="plain">Matteo · A4 ohne Rahmen</option></select></label><label>Design <select data-menu-setting="design"><option>Matteo Rot</option><option>Trattoria Grün</option><option>Schwarz-Weiß</option></select></label><label>Schriftart <select data-menu-setting="font"><option>Georgia</option><option>Arial</option><option>Times New Roman</option></select></label></div></div><p id="dailyPrintStatus" role="status">Auf dem iPhone im Teilen-Menü „Drucken“ auswählen.</p><div id="dailyPrintContent"></div>';
     document.body.append(dailyPrintOverlay);
     let dailyPrintFile=null,dailyPrintOldOverflow="";
     function closeDailyPrint(){
@@ -3332,14 +3336,30 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
     dailyPrintOverlay.querySelector('[data-action="pdf"]').onclick=downloadDailyPrint;
     document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!dailyPrintOverlay.hidden)closeDailyPrint();});
     window.addEventListener("afterprint",()=>document.body.classList.remove("dailyPrinting"));
+    function refreshDailyPrint(){
+      const menu=dailyMenuValues();
+      $("dailyPrintContent").innerHTML=dailyMenuMarkup(menu);
+      $("dailyPrintStatus").textContent="Vorschau aktualisiert. Auf dem iPhone im Teilen-Menü „Drucken“ auswählen.";
+      try{dailyPrintFile=createDailyMenuPdf(menu);}
+      catch(error){console.error(error);dailyPrintFile=null;$("dailyPrintStatus").textContent="PDF-Modul nicht verfügbar. Bitte Internetverbindung prüfen und Vorschau neu öffnen.";}
+    }
+    const dailyPrintSettings=Array.from(dailyPrintOverlay.querySelectorAll("[data-menu-setting]"));
+    for(const setting of dailyPrintSettings){
+      setting.addEventListener("change",()=>{
+        if(!isSuperAdmin()||dailyPrintOverlay.hidden)return;
+        const field=dailyMenuForm.elements.namedItem(setting.dataset.menuSetting);
+        if(!field)return;
+        field.value=setting.value;
+        updateDailyMenuPreview();
+        refreshDailyPrint();
+      });
+    }
     $("dailyMenuPrint").onclick=()=>{
       if(!isSuperAdmin()||!dailyMenuForm.reportValidity())return;
       const menu=dailyMenuValues();
       if(!menu.dishes.some(dish=>dish.name)){$("dailyMenuStatus").textContent="Bitte mindestens ein Gericht eingeben.";return;}
-      $("dailyPrintContent").innerHTML=dailyMenuMarkup(menu);
-      $("dailyPrintStatus").textContent="Auf dem iPhone im Teilen-Menü „Drucken“ auswählen.";
-      try{dailyPrintFile=createDailyMenuPdf(menu);}
-      catch(error){console.error(error);dailyPrintFile=null;$("dailyPrintStatus").textContent="PDF-Modul nicht verfügbar. Bitte Internetverbindung prüfen und Vorschau neu öffnen.";}
+      for(const setting of dailyPrintSettings)setting.value=menu[setting.dataset.menuSetting];
+      refreshDailyPrint();
       dailyPrintOldOverflow=document.body.style.overflow;
       document.body.style.overflow="hidden";
       dailyPrintOverlay.hidden=false;
