@@ -3199,22 +3199,152 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
     }
     $("dailyMenuPublish").onclick = () => setDailyMenuPublication(true);
     $("dailyMenuUnpublish").onclick = () => setDailyMenuPublication(false);
-    $("dailyMenuPrint").onclick = () => {
-      if(!isSuperAdmin() || !dailyMenuForm.reportValidity()) return;
-      const menu = dailyMenuValues();
-      if(!menu.dishes.some(dish => dish.name)){
-        $("dailyMenuStatus").textContent = "Bitte mindestens ein Gericht eingeben.";
-        return;
+
+    function createDailyMenuPdf(menu){
+      const PDF=window.jspdf?.jsPDF;
+      if(!PDF)throw new Error("PDF-Modul konnte nicht geladen werden.");
+      const pdf=new PDF({orientation:"portrait",unit:"mm",format:"a4"});
+      const frame=["classic","bistro","modern","plain"].includes(menu.frame)?menu.frame:"classic";
+      const [ink,paper]=dailyMenuThemes.get(menu.design)||dailyMenuThemes.get("Matteo Rot");
+      const plain=frame==="plain", textColor=plain?"#161616":ink;
+      const font=menu.font==="Arial"?"helvetica":"times";
+      const left=23,right=187,center=105,bottom=267;
+      const rows=menu.dishes.filter(d=>d.name);
+      const short=!plain && rows.length<=2;
+      let y;
+      function fontAt(size,style="normal",color=textColor){
+        pdf.setFont(font,style);pdf.setFontSize(size);pdf.setTextColor(color);
       }
-      const printWindow = window.open("", "_blank");
-      if(!printWindow){
-        $("dailyMenuStatus").textContent = "Bitte Pop-ups für die Druckvorschau zulassen.";
-        return;
+      function pageHeader(){
+        pdf.setFillColor(plain?"#ffffff":paper);pdf.rect(12,12,186,273,"F");
+        pdf.setDrawColor(ink);pdf.setLineWidth(.6);
+        if(frame==="classic"){pdf.rect(12,12,186,273);pdf.rect(14,14,182,269);}
+        if(frame==="bistro")pdf.roundedRect(12,12,186,273,5,5);
+        if(frame==="modern"){pdf.rect(12,12,186,273);pdf.setLineWidth(1.7);pdf.line(12,12,198,12);pdf.line(12,285,198,285);}
+        if(plain){
+          pdf.setFont("times","bolditalic");pdf.setFontSize(35);pdf.setTextColor(ink);
+          pdf.text("Matteo",center,34,{align:"center"});
+          fontAt(13,"normal","#161616");pdf.text("Pizzeria · Ristorante",center,42,{align:"center"});
+          fontAt(19,"bold");y=61;
+        }else{
+          fontAt(12);pdf.text("PIZZERIA RISTORANTE MATTEO",center,28,{align:"center"});
+          fontAt(26,"bold");y=44;
+        }
+        const title=pdf.splitTextToSize(plain?(menu.title||"Tageskarte").toUpperCase():menu.title||"Tageskarte",right-left);
+        pdf.text(title,center,y,{align:"center"});
+        y+=title.length*(plain?8:11)+7;
+        if(!plain){pdf.setDrawColor(ink);pdf.setLineWidth(.35);pdf.line(left,y,right,y);y+=10;}
+        else y+=8;
       }
-      printWindow.opener = null;
-      printWindow.document.write(`<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${htmlEscape(menu.title)}</title><style>@page{size:A4;margin:12mm}${dailyMenuCss}body{margin:0}button{margin:12px}@media print{button{display:none}.dailyPaper{print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style></head><body><button type="button">Drucken / PDF speichern</button>${dailyMenuMarkup(menu)}</body></html>`);
-      printWindow.document.close();
-      printWindow.document.querySelector("button").onclick = () => printWindow.print();
+      function footer(){
+        if(plain){fontAt(9);pdf.text("Alle Preisangaben sind in €",right,279,{align:"right"});}
+      }
+      pageHeader();
+      for(const row of rows){
+        const extra=/^(?:mit\s+)?extra\b/i.test(row.name);
+        const priceRaw=String(row.price||"");
+        const price=/^[0-9]{1,6}([.,][0-9]{1,2})?$/.test(priceRaw)?dailyMenuPrice.format(Number(priceRaw.replace(",","."))):priceRaw;
+        const priceText=price?(extra?"+ ":"")+(plain?String(price).replace(/\s*€$/,""):price):"";
+        const x=left+(extra?4:0);
+        const size=extra?13:15;
+        fontAt(size,extra?"normal":"bold");
+        const label=plain&&row.allergens?row.name+"  "+row.allergens:row.name;
+        const lines=pdf.splitTextToSize(label,short?right-left-12:right-x-32);
+        fontAt(11);
+        const description=row.description?pdf.splitTextToSize(row.description,right-x-4):[];
+        const allergen=!plain&&row.allergens?pdf.splitTextToSize("Allergene: "+row.allergens,right-x-4):[];
+        const height=lines.length*6+description.length*5+allergen.length*5+(short?25:extra?6:11);
+        if(y+height>bottom){footer();pdf.addPage();pageHeader();}
+        const top=y-5;
+        fontAt(size,extra?"normal":"bold");
+        if(short){pdf.text(lines,center,y,{align:"center"});}else{pdf.text(lines,x,y);fontAt(size);if(priceText)pdf.text(priceText,right,y,{align:"right"});}
+        y+=lines.length*6;
+        if(short&&priceText){fontAt(size);pdf.text(priceText,center,y,{align:"center"});y+=7;}
+        if(description.length){fontAt(11);pdf.text(description,short?center:x,y,short?{align:"center"}:{});y+=description.length*5;}
+        if(allergen.length){fontAt(11);pdf.text(allergen,short?center:x,y,short?{align:"center"}:{});y+=allergen.length*5;}
+        if(short){pdf.setDrawColor(ink);pdf.setLineWidth(.35);pdf.rect(left,top,right-left,y-top+2);y+=14;}
+        else if(!plain){pdf.setDrawColor(ink);pdf.setLineWidth(.25);pdf.line(left,y,right,y);y+=8;}
+        else y+=extra?5:10;
+      }
+      footer();
+      return new File([pdf.output("blob")],"Matteo-Tageskarte.pdf",{type:"application/pdf"});
+    }
+
+    const dailyPrintStyle=document.createElement("style");
+    dailyPrintStyle.textContent=`
+      #dailyPrintOverlay{position:fixed;inset:0;z-index:2147483000;background:#f2f1f0;color:#171717;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain}
+      #dailyPrintOverlay[hidden]{display:none!important}
+      #dailyPrintBar{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:#fff;border-bottom:1px solid #ccc}
+      #dailyPrintBar button{background:#fff;color:#222;border:1px solid #aaa;border-radius:10px;padding:12px 10px;font-size:15px;font-weight:700;min-height:44px}
+      #dailyPrintBar button[data-action="print"]{background:#802333;color:#fff;border-color:#802333}
+      #dailyPrintStatus{margin:0;padding:8px 12px;font-size:13px;background:#fff}
+      #dailyPrintContent{width:min(100%,760px);box-sizing:border-box;margin:12px auto;padding:10px 12px calc(20px + env(safe-area-inset-bottom))}
+      @media print{
+        body.dailyPrinting > :not(#dailyPrintOverlay){display:none!important}
+        html:has(body.dailyPrinting),body.dailyPrinting{height:auto!important;overflow:visible!important;margin:0!important;padding:0!important;background:white!important}
+        body.dailyPrinting #dailyPrintOverlay{position:static!important;display:block!important;overflow:visible!important;background:#fff}
+        body.dailyPrinting #dailyPrintBar,body.dailyPrinting #dailyPrintStatus{display:none!important}
+        body.dailyPrinting #dailyPrintContent{width:100%;margin:0;padding:0}
+        body.dailyPrinting .dailyPaper{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+      }
+    `;
+    document.head.append(dailyPrintStyle);
+    const dailyPrintOverlay=document.createElement("section");
+    dailyPrintOverlay.id="dailyPrintOverlay";
+    dailyPrintOverlay.hidden=true;
+    dailyPrintOverlay.setAttribute("role","dialog");
+    dailyPrintOverlay.setAttribute("aria-modal","true");
+    dailyPrintOverlay.setAttribute("aria-label","Tageskarte Druckvorschau");
+    dailyPrintOverlay.innerHTML='<div id="dailyPrintBar"><button type="button" data-action="back">← Zurück</button><button type="button" data-action="print">Drucken / Teilen</button><button type="button" data-action="pdf">PDF speichern</button></div><p id="dailyPrintStatus" role="status">Auf dem iPhone im Teilen-Menü „Drucken“ auswählen.</p><div id="dailyPrintContent"></div>';
+    document.body.append(dailyPrintOverlay);
+    let dailyPrintFile=null,dailyPrintOldOverflow="";
+    function closeDailyPrint(){
+      dailyPrintOverlay.hidden=true;
+      document.body.classList.remove("dailyPrinting");
+      document.body.style.overflow=dailyPrintOldOverflow;
+      dailyPrintFile=null;
+      $("dailyPrintContent").replaceChildren();
+      $("dailyMenuPrint").focus();
+    }
+    function downloadDailyPrint(){
+      if(!dailyPrintFile){$("dailyPrintStatus").textContent="PDF konnte nicht erstellt werden. Bitte Vorschau neu öffnen.";return;}
+      const url=URL.createObjectURL(dailyPrintFile);
+      const link=document.createElement("a");
+      link.href=url;link.download=dailyPrintFile.name;document.body.append(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+      $("dailyPrintStatus").textContent="PDF bereitgestellt. Du kannst es in Dateien öffnen und drucken.";
+    }
+    function shareDailyPrint(){
+      if(!dailyPrintFile){downloadDailyPrint();return;}
+      if(navigator.share&&navigator.canShare?.({files:[dailyPrintFile]})){
+        navigator.share({files:[dailyPrintFile],title:"Matteo Tageskarte"}).catch(error=>{
+          if(error.name!=="AbortError")$("dailyPrintStatus").textContent="Teilen fehlgeschlagen. Bitte PDF speichern und aus Dateien drucken.";
+        });
+      }else if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)){
+        downloadDailyPrint();
+      }else{
+        document.body.classList.add("dailyPrinting");
+        try{window.print();}finally{document.body.classList.remove("dailyPrinting");}
+      }
+    }
+    dailyPrintOverlay.querySelector('[data-action="back"]').onclick=closeDailyPrint;
+    dailyPrintOverlay.querySelector('[data-action="print"]').onclick=shareDailyPrint;
+    dailyPrintOverlay.querySelector('[data-action="pdf"]').onclick=downloadDailyPrint;
+    document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!dailyPrintOverlay.hidden)closeDailyPrint();});
+    window.addEventListener("afterprint",()=>document.body.classList.remove("dailyPrinting"));
+    $("dailyMenuPrint").onclick=()=>{
+      if(!isSuperAdmin()||!dailyMenuForm.reportValidity())return;
+      const menu=dailyMenuValues();
+      if(!menu.dishes.some(dish=>dish.name)){$("dailyMenuStatus").textContent="Bitte mindestens ein Gericht eingeben.";return;}
+      $("dailyPrintContent").innerHTML=dailyMenuMarkup(menu);
+      $("dailyPrintStatus").textContent="Auf dem iPhone im Teilen-Menü „Drucken“ auswählen.";
+      try{dailyPrintFile=createDailyMenuPdf(menu);}
+      catch(error){console.error(error);dailyPrintFile=null;$("dailyPrintStatus").textContent="PDF-Modul nicht verfügbar. Bitte Internetverbindung prüfen und Vorschau neu öffnen.";}
+      dailyPrintOldOverflow=document.body.style.overflow;
+      document.body.style.overflow="hidden";
+      dailyPrintOverlay.hidden=false;
+      dailyPrintOverlay.scrollTop=0;
+      dailyPrintOverlay.querySelector('[data-action="back"]').focus();
     };
 
     function setAuthTab(mode){
