@@ -2941,6 +2941,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
     const dailyMenuThemes = new Map([["Matteo Rot", ["#8c201e", "#fff7e9"]], ["Trattoria Grün", ["#254d3a", "#f4f6ee"]], ["Schwarz-Weiß", ["#171717", "#fff"]]]);
     const dailyMenuFonts = new Set(["Georgia", "Arial", "Times New Roman"]);
     const dailyMenuPrice = new Intl.NumberFormat("de-DE", {style:"currency",currency:"EUR"});
+    const dailyMenuLogo = "data:image/jpeg;base64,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";
     const dailyMenuCss = `
       .dailyPaper{box-sizing:border-box;padding:clamp(14px,4vw,34px);color:var(--ink);background:var(--paper);border:2px solid var(--ink);font-family:var(--font);overflow-wrap:anywhere}
       .dailyPaper[data-frame="classic"]{border:6px double var(--ink)}
@@ -2960,6 +2961,8 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       @media print{.dailyPaper[data-frame="plain"]{min-height:265mm;padding:12mm 8mm}.dailyPaper[data-frame="plain"] .dailyFoot{margin-top:25mm}}
 
       .dailyPaper header{text-align:center;border-bottom:1px solid var(--ink);padding-bottom:18px;margin-bottom:18px}
+      .dailyPaper .dailyRestaurantLogo{display:block;width:clamp(100px,25%,160px);height:auto;margin:0 auto 8px;mix-blend-mode:multiply}
+      .dailyPaperAuto .dailyRestaurantLogo{width:clamp(80px,21%,130px);margin-bottom:2px}
       .dailyPaper .dailyBrand{font-size:.78em;letter-spacing:.13em;text-transform:uppercase}
       .dailyPaper h1{font:700 clamp(26px,5vw,42px)/1.12 var(--font);margin:8px 0 0}
       .dailyPaper article{padding:12px 0;border-bottom:1px solid var(--ink);break-inside:avoid}
@@ -2972,6 +2975,19 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       .dailyPaperShort .dailyDishes{display:grid;gap:clamp(12px,3vw,24px)}
       .dailyPaperShort article,.dailyPaperShort article:last-child{padding:clamp(14px,4vw,30px);border:1px solid var(--ink);text-align:center}
       .dailyPaperShort[data-frame="bistro"] article{border-radius:16px}
+      .dailyPaper[data-frame="bistro"] .dailyBistroExtras{margin-top:8px;padding-top:8px;border-top:1px solid var(--ink)}
+      .dailyPaper[data-frame="bistro"] .dailyBistroExtra{display:flex;align-items:baseline;justify-content:space-between;gap:8px;text-align:left;font-size:.83em;line-height:1.35;margin:5px 0}
+      .dailyPaper[data-frame="bistro"] .dailyBistroExtra small{font-size:.85em}
+      .dailyPaper[data-frame="bistro"].dailyPaperAuto{min-height:0;aspect-ratio:210/297;display:flex;flex-direction:column;padding:4%;font-size:clamp(11px,2.4vw,16px)}
+      .dailyPaperAuto header{margin-bottom:3%;padding-bottom:3%}
+      .dailyPaperAuto h1{font-size:clamp(20px,4vw,34px)}
+      .dailyPaperAuto .dailyDishes{flex:1;display:flex;flex-direction:column;gap:6px;min-height:0}
+      .dailyPaperAuto article,.dailyPaperAuto article:last-child{flex:1;display:flex;flex-direction:column;justify-content:center;padding:6px 8px;min-height:0}
+      .dailyPaperAuto .dailyDishHeading strong{font-size:clamp(14px,3vw,23px)}
+      .dailyPaperAuto .dailyDishHeading{gap:2px}
+      .dailyPaperAuto p{margin:2px 0 0}
+      @media print{.dailyPaper[data-frame="bistro"].dailyPaperAuto{aspect-ratio:auto;min-height:265mm;padding:9mm}.dailyPaperAuto article,.dailyPaperAuto article:last-child{padding:3mm}}
+
       .dailyPaperShort[data-frame="modern"] article{border-width:1px 0}
       .dailyPaperShort .dailyDishHeading{display:grid;justify-content:center;gap:5px}
       .dailyPaperShort .dailyDishHeading strong{font-size:clamp(20px,4vw,30px)}
@@ -3005,23 +3021,40 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       };
     }
 
+
+    function dailyMenuGroups(dishes){
+      const groups=[];
+      for(const dish of dishes){
+        if(/^(?:mit\s+)?extra\b/i.test(dish.name) && groups.length) groups[groups.length-1].extras.push(dish);
+        else groups.push({main:dish,extras:[]});
+      }
+      return groups;
+    }
+    function dailyMenuExtraPrice(rawPrice){
+      const raw=String(rawPrice||"");
+      return /^[0-9]{1,6}([.,][0-9]{1,2})?$/.test(raw)?dailyMenuPrice.format(Number(raw.replace(",","."))):raw;
+    }
     function dailyMenuMarkup(menu){
       const [ink, paper] = dailyMenuThemes.get(menu.design) || dailyMenuThemes.get("Matteo Rot");
       const font = dailyMenuFonts.has(menu.font) ? menu.font : "Georgia";
       const frame = ["classic", "bistro", "modern", "plain"].includes(menu.frame) ? menu.frame : "classic";
       const namedDishes = menu.dishes.filter(dish => dish.name);
-      const layout = namedDishes.length > 0 && (frame === "bistro" || (frame !== "plain" && namedDishes.length <= 2)) ? " dailyPaperShort" : "";
-      const dishes = namedDishes.map(({name, description, allergens, price:rawPrice}) => {
+      const groups=dailyMenuGroups(namedDishes);
+      const auto=frame==="bistro"&&groups.length>=4&&groups.length<=8;
+      const layout = (namedDishes.length > 0 && (frame === "bistro" || (frame !== "plain" && namedDishes.length <= 2)) ? " dailyPaperShort" : "")+(auto?" dailyPaperAuto":"");
+      const grouped=frame==="bistro"?groups:namedDishes.map(main=>({main,extras:[]}));
+      const dishes = grouped.map(({main:{name, description, allergens, price:rawPrice},extras}) => {
           const extra = /^(?:mit\s+)?extra\b/i.test(name);
           const price = /^[0-9]{1,6}([.,][0-9]{1,2})?$/.test(rawPrice) ? dailyMenuPrice.format(Number(String(rawPrice).replace(",", "."))) : rawPrice;
           return `<article${extra ? ' class="dailyExtra"' : ""}>
             <div class="dailyDishHeading"><strong>${htmlEscape(name)}${frame === "plain" && allergens ? ` <small style="font-weight:400">${htmlEscape(allergens)}</small>` : ""}</strong>${price ? `<span class="dailyDishPrice">${extra ? "+ " : ""}${htmlEscape(frame === "plain" ? String(price).replace(/\s*€$/, "") : price)}</span>` : ""}</div>
             ${description ? `<p>${htmlEscape(description)}</p>` : ""}
             ${allergens && frame !== "plain" ? `<p class="dailyAllergens">Allergene: ${htmlEscape(allergens)}</p>` : ""}
+            ${extras.length?`<div class="dailyBistroExtras">${extras.map(e=>`<div class="dailyBistroExtra"><span>${htmlEscape(e.name)}${e.description?` · ${htmlEscape(e.description)}`:""}${e.allergens?` <small>(${htmlEscape(e.allergens)})</small>`:""}</span><span class="dailyDishPrice">${e.price?"+ "+htmlEscape(dailyMenuExtraPrice(e.price)):""}</span></div>`).join("")}</div>`:""}
           </article>`;
         }).join("");
       return `<div class="dailyPaper${layout}" data-frame="${frame}" style="--ink:${ink};--paper:${paper};--font:'${font}'">
-        <header>${frame === "plain" ? '<span class="dailyBrand">Matteo</span><span class="dailyBrandSub">Pizzeria · Ristorante</span>' : '<span class="dailyBrand">Pizzeria Ristorante Matteo</span>'}<h1>${htmlEscape(menu.title.trim() || "Tageskarte")}</h1></header>
+        <header><img class="dailyRestaurantLogo" src="${dailyMenuLogo}" alt="Matteo – Pizzeria Ristorante"><h1>${htmlEscape(menu.title.trim() || "Tageskarte")}</h1></header>
         <div class="dailyDishes">${dishes}</div>${frame === "plain" ? '<p class="dailyFoot">Alle Preisangaben sind in €</p>' : ""}
       </div>`;
     }
@@ -3221,15 +3254,11 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
         if(frame==="classic"){pdf.rect(12,12,186,273);pdf.rect(14,14,182,269);}
         // The Bistro outer frame follows the content; it is drawn at the end of each page.
         if(frame==="modern"){pdf.rect(12,12,186,273);pdf.setLineWidth(1.7);pdf.line(12,12,198,12);pdf.line(12,285,198,285);}
-        if(plain){
-          pdf.setFont("times","bolditalic");pdf.setFontSize(35);pdf.setTextColor(ink);
-          pdf.text("Matteo",center,34,{align:"center"});
-          fontAt(13,"normal","#161616");pdf.text("Pizzeria · Ristorante",center,42,{align:"center"});
-          fontAt(19,"bold");y=61;
-        }else{
-          fontAt(12);pdf.text("PIZZERIA RISTORANTE MATTEO",center,28,{align:"center"});
-          fontAt(26,"bold");y=44;
-        }
+        const compact=frame==="bistro"&&dailyMenuGroups(rows).length>=4;
+        const logoWidth=compact?33:43,logoHeight=logoWidth*73/110;
+        pdf.addImage(dailyMenuLogo,"JPEG",center-logoWidth/2,16,logoWidth,logoHeight);
+        fontAt(plain?19:compact?22:26,"bold");
+        y=16+logoHeight+(compact?9:12);
         const title=pdf.splitTextToSize(plain?(menu.title||"Tageskarte").toUpperCase():menu.title||"Tageskarte",right-left);
         pdf.text(title,center,y,{align:"center"});
         y+=title.length*(plain?8:11)+7;
@@ -3241,36 +3270,72 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
         if(plain){fontAt(9);pdf.text("Alle Preisangaben sind in €",right,279,{align:"right"});}
       }
       pageHeader();
+
+      if(frame==="bistro"){
+        const groups=dailyMenuGroups(rows);
+        const count=groups.length,auto=count>=4&&count<=8;
+        const spacious=count<=2;
+        const gap=spacious?7:auto?3:5;
+        function metrics(group,factor){
+          const {main,extras}=group;
+          const nameSize=(spacious?21:auto?Math.max(14,24-count):17)*factor;
+          const bodySize=(spacious?15:auto?Math.max(10,17-count):12)*factor;
+          const nameStep=nameSize*.37,bodyStep=bodySize*.39;
+          const pad=(spacious?9:auto?3.5:5)*factor;
+          const extra=/^(?:mit\s+)?extra\b/i.test(main.name);
+          fontAt(nameSize,extra?"normal":"bold");
+          const nameLines=pdf.splitTextToSize(main.name,right-left-16);
+          fontAt(bodySize);
+          const body=[];
+          if(main.price)body.push((extra?"+ ":"")+dailyMenuExtraPrice(main.price));
+          if(main.description)body.push(...pdf.splitTextToSize(main.description,right-left-16));
+          if(main.allergens)body.push(...pdf.splitTextToSize("Allergene: "+main.allergens,right-left-16));
+          const extraLines=[];
+          for(const row of extras){
+            const name=row.name+(row.description?" · "+row.description:"")+(row.allergens?" ("+row.allergens+")":"");
+            const label=name+(row.price?"  + "+dailyMenuExtraPrice(row.price):"");
+            extraLines.push(...pdf.splitTextToSize(label,right-left-16));
+          }
+          const divider=extraLines.length?2:0;
+          const contentHeight=nameLines.length*nameStep+(body.length+extraLines.length)*bodyStep+divider;
+          return {nameSize,bodySize,nameStep,bodyStep,pad,extra,nameLines,body,extraLines,divider,contentHeight,height:contentHeight+2*pad};
+        }
+        let factor=1;
+        let cards=groups.map(group=>metrics(group,factor));
+        const total=()=>cards.reduce((sum,c)=>sum+c.height,0)+gap*Math.max(0,cards.length-1);
+        const available=bottom-y;
+        while(auto&&total()>available&&factor>.78){
+          factor=Math.max(.78,factor-.04);
+          cards=groups.map(group=>metrics(group,factor));
+        }
+        const fit=auto&&total()<=available;
+        // Distribute the remaining space equally so four to eight normal cards fill the A4 page.
+        const bonus=fit?(available-total())/cards.length:0;
+        for(const card of cards){
+          const height=card.height+bonus;
+          if(y+height>bottom&&!fit){footer();pdf.addPage();pageHeader();}
+          const top=y;
+          pdf.setDrawColor(ink);pdf.setLineWidth(.45);pdf.roundedRect(left,top,right-left,height,4.5,4.5);
+          let cursor=top+(height-card.contentHeight)/2+card.nameStep*.73;
+          fontAt(card.nameSize,card.extra?"normal":"bold");
+          for(const line of card.nameLines){pdf.text(line,center,cursor,{align:"center"});cursor+=card.nameStep;}
+          fontAt(card.bodySize);
+          for(const line of card.body){pdf.text(line,center,cursor,{align:"center"});cursor+=card.bodyStep;}
+          if(card.extraLines.length){
+            cursor+=card.divider;
+            for(const line of card.extraLines){pdf.text(line,center,cursor,{align:"center"});cursor+=card.bodyStep;}
+          }
+          y=top+height+gap;
+        }
+        footer();
+        return new File([pdf.output("blob")],"Matteo-Tageskarte.pdf",{type:"application/pdf"});
+      }
       for(const row of rows){
         const extra=/^(?:mit\s+)?extra\b/i.test(row.name);
         const priceRaw=String(row.price||"");
         const price=/^[0-9]{1,6}([.,][0-9]{1,2})?$/.test(priceRaw)?dailyMenuPrice.format(Number(priceRaw.replace(",","."))):priceRaw;
         const priceText=price?(extra?"+ ":"")+(plain?String(price).replace(/\s*€$/,""):price):"";
 
-        if(frame==="bistro"){
-          const spacious=rows.length<=2;
-          const nameSize=spacious?21:15,bodySize=spacious?15:11;
-          const nameStep=spacious?9:6,bodyStep=spacious?7:5;
-          const pad=spacious?9:5,gap=spacious?7:5;
-          fontAt(nameSize,extra?"normal":"bold");
-          const nameLines=pdf.splitTextToSize(row.name,right-left-16);
-          fontAt(bodySize);
-          const descLines=row.description?pdf.splitTextToSize(row.description,right-left-16):[];
-          const allergyLines=row.allergens?pdf.splitTextToSize("Allergene: "+row.allergens,right-left-16):[];
-          const cardHeight=pad*2+nameLines.length*nameStep+(priceText?bodyStep:0)+descLines.length*bodyStep+allergyLines.length*bodyStep;
-          if(y+cardHeight>bottom){footer();pdf.addPage();pageHeader();}
-          const top=y;
-          pdf.setDrawColor(ink);pdf.setLineWidth(.45);pdf.roundedRect(left,top,right-left,cardHeight,5,5);
-          let cursor=top+pad+nameStep*.72;
-          fontAt(nameSize,extra?"normal":"bold");pdf.text(nameLines,center,cursor,{align:"center"});
-          cursor+=nameLines.length*nameStep;
-          fontAt(bodySize);
-          if(priceText){pdf.text(priceText,center,cursor,{align:"center"});cursor+=bodyStep;}
-          if(descLines.length){pdf.text(descLines,center,cursor,{align:"center"});cursor+=descLines.length*bodyStep;}
-          if(allergyLines.length)pdf.text(allergyLines,center,cursor,{align:"center"});
-          y=top+cardHeight+gap;
-          continue;
-        }
         const x=left+(extra?4:0);
         const size=extra?13:15;
         fontAt(size,extra?"normal":"bold");
