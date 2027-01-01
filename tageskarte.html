@@ -58,6 +58,8 @@
       .dailyPaperShort .dailyDishHeading{display:grid;justify-content:center;gap:5px}
       .dailyPaperShort .dailyDishHeading strong{font-size:clamp(20px,4vw,30px)}
       .dailyPaperShort h1,.dailyPaperShort article{break-inside:avoid}
+      .dailyPaper[data-frame="bistro"].dailyPaperFew .dailyDishes{gap:clamp(26px,7vw,72px)}
+      @media print{.dailyPaper[data-frame="bistro"].dailyPaperFew .dailyDishes{gap:17mm}}
       .dailyPaper .dailyDishHeading{display:flex;justify-content:space-between;align-items:baseline;gap:12px;text-align:left}
       .dailyPaper .dailyDishHeading strong{min-width:0;overflow-wrap:anywhere}
       .dailyPaper .dailyDishHeading .dailyCode{display:inline;font-size:.65em;font-weight:400;white-space:normal}
@@ -105,7 +107,7 @@
       const namedDishes = menu.dishes.filter(dish => dish.name);
       const groups=dailyMenuGroups(namedDishes);
       const auto=frame==="bistro"&&groups.length>=4&&groups.length<=8;
-      const layout = (namedDishes.length > 0 && (frame === "bistro" || (frame !== "plain" && namedDishes.length <= 2)) ? " dailyPaperShort" : "")+(auto?" dailyPaperAuto":"");
+      const layout = (namedDishes.length > 0 && (frame === "bistro" || (frame !== "plain" && namedDishes.length <= 2)) ? " dailyPaperShort" : "")+(auto?" dailyPaperAuto":"")+(frame==="bistro"&&groups.length>=2&&groups.length<=3?" dailyPaperFew":"");
       const grouped=frame==="bistro"?groups:namedDishes.map(main=>({main,extras:[]}));
       const dishes = grouped.map(({main:{name, description, allergens, price:rawPrice},extras}) => {
           const extra = /^(?:mit\s+)?extra\b/i.test(name);
