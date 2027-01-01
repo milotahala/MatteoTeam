@@ -64,7 +64,7 @@
       const font = dailyMenuFonts.has(menu.font) ? menu.font : "Georgia";
       const frame = ["classic", "bistro", "modern", "plain"].includes(menu.frame) ? menu.frame : "classic";
       const namedDishes = menu.dishes.filter(dish => dish.name);
-      const layout = frame !== "plain" && namedDishes.length > 0 && namedDishes.length <= 2 ? " dailyPaperShort" : "";
+      const layout = namedDishes.length > 0 && (frame === "bistro" || (frame !== "plain" && namedDishes.length <= 2)) ? " dailyPaperShort" : "";
       const dishes = namedDishes.map(({name, description, allergens, price:rawPrice}) => {
           const extra = /^(?:mit\s+)?extra\b/i.test(name);
           const price = /^[0-9]{1,6}([.,][0-9]{1,2})?$/.test(rawPrice) ? dailyMenuPrice.format(Number(String(rawPrice).replace(",", "."))) : rawPrice;
