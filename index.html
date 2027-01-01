@@ -2048,7 +2048,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
                 <label>Titel <input name="title" maxlength="80" required></label>
                 <label>Design <select name="design"><option>Matteo Rot</option><option>Trattoria Grün</option><option>Schwarz-Weiß</option></select></label>
                 <label>Schriftart <select name="font"><option>Georgia</option><option>Arial</option><option>Times New Roman</option></select></label>
-                <label>Rahmen <select name="frame"><option value="classic">Klassisch · Doppellinie</option><option value="bistro">Bistro · Runde Ecken</option><option value="modern">Modern · Klare Linien</option><option value="plain">Matteo · A4 ohne Rahmen</option></select></label>
+                <label>Rahmen <select name="frame"><option value="classic">Klassisch · Doppellinie</option><option value="bistro">Bistro · Runde Karten (wie Foto)</option><option value="modern">Modern · Klare Linien</option><option value="plain">Matteo · A4 ohne Rahmen</option></select></label>
                 <div style="border:1px solid #8994a45c;border-radius:12px;padding:12px;margin:12px 0">
                   <strong>📷 Tageskarte aus Foto</strong>
                   <label style="margin-top:8px">Foto auswählen oder aufnehmen <input id="dailyMenuPhoto" type="file" accept="image/*"></label>
@@ -3010,7 +3010,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       const font = dailyMenuFonts.has(menu.font) ? menu.font : "Georgia";
       const frame = ["classic", "bistro", "modern", "plain"].includes(menu.frame) ? menu.frame : "classic";
       const namedDishes = menu.dishes.filter(dish => dish.name);
-      const layout = frame !== "plain" && namedDishes.length > 0 && namedDishes.length <= 2 ? " dailyPaperShort" : "";
+      const layout = namedDishes.length > 0 && (frame === "bistro" || (frame !== "plain" && namedDishes.length <= 2)) ? " dailyPaperShort" : "";
       const dishes = namedDishes.map(({name, description, allergens, price:rawPrice}) => {
           const extra = /^(?:mit\s+)?extra\b/i.test(name);
           const price = /^[0-9]{1,6}([.,][0-9]{1,2})?$/.test(rawPrice) ? dailyMenuPrice.format(Number(String(rawPrice).replace(",", "."))) : rawPrice;
@@ -3219,7 +3219,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
         pdf.setFillColor(plain?"#ffffff":paper);pdf.rect(12,12,186,273,"F");
         pdf.setDrawColor(ink);pdf.setLineWidth(.6);
         if(frame==="classic"){pdf.rect(12,12,186,273);pdf.rect(14,14,182,269);}
-        if(frame==="bistro")pdf.roundedRect(12,12,186,273,5,5);
+        // The Bistro outer frame follows the content; it is drawn at the end of each page.
         if(frame==="modern"){pdf.rect(12,12,186,273);pdf.setLineWidth(1.7);pdf.line(12,12,198,12);pdf.line(12,285,198,285);}
         if(plain){
           pdf.setFont("times","bolditalic");pdf.setFontSize(35);pdf.setTextColor(ink);
@@ -3237,6 +3237,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
         else y+=8;
       }
       function footer(){
+        if(frame==="bistro"){pdf.setDrawColor(ink);pdf.setLineWidth(.9);pdf.roundedRect(12,12,186,Math.min(273,Math.max(78,y-12+4)),7,7);}
         if(plain){fontAt(9);pdf.text("Alle Preisangaben sind in €",right,279,{align:"right"});}
       }
       pageHeader();
@@ -3245,6 +3246,31 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
         const priceRaw=String(row.price||"");
         const price=/^[0-9]{1,6}([.,][0-9]{1,2})?$/.test(priceRaw)?dailyMenuPrice.format(Number(priceRaw.replace(",","."))):priceRaw;
         const priceText=price?(extra?"+ ":"")+(plain?String(price).replace(/\s*€$/,""):price):"";
+
+        if(frame==="bistro"){
+          const spacious=rows.length<=2;
+          const nameSize=spacious?21:15,bodySize=spacious?15:11;
+          const nameStep=spacious?9:6,bodyStep=spacious?7:5;
+          const pad=spacious?9:5,gap=spacious?7:5;
+          fontAt(nameSize,extra?"normal":"bold");
+          const nameLines=pdf.splitTextToSize(row.name,right-left-16);
+          fontAt(bodySize);
+          const descLines=row.description?pdf.splitTextToSize(row.description,right-left-16):[];
+          const allergyLines=row.allergens?pdf.splitTextToSize("Allergene: "+row.allergens,right-left-16):[];
+          const cardHeight=pad*2+nameLines.length*nameStep+(priceText?bodyStep:0)+descLines.length*bodyStep+allergyLines.length*bodyStep;
+          if(y+cardHeight>bottom){footer();pdf.addPage();pageHeader();}
+          const top=y;
+          pdf.setDrawColor(ink);pdf.setLineWidth(.45);pdf.roundedRect(left,top,right-left,cardHeight,5,5);
+          let cursor=top+pad+nameStep*.72;
+          fontAt(nameSize,extra?"normal":"bold");pdf.text(nameLines,center,cursor,{align:"center"});
+          cursor+=nameLines.length*nameStep;
+          fontAt(bodySize);
+          if(priceText){pdf.text(priceText,center,cursor,{align:"center"});cursor+=bodyStep;}
+          if(descLines.length){pdf.text(descLines,center,cursor,{align:"center"});cursor+=descLines.length*bodyStep;}
+          if(allergyLines.length)pdf.text(allergyLines,center,cursor,{align:"center"});
+          y=top+cardHeight+gap;
+          continue;
+        }
         const x=left+(extra?4:0);
         const size=extra?13:15;
         fontAt(size,extra?"normal":"bold");
@@ -3299,7 +3325,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
     dailyPrintOverlay.setAttribute("role","dialog");
     dailyPrintOverlay.setAttribute("aria-modal","true");
     dailyPrintOverlay.setAttribute("aria-label","Tageskarte Druckvorschau");
-    dailyPrintOverlay.innerHTML='<div id="dailyPrintBar"><button type="button" data-action="back">← Zurück</button><button type="button" data-action="print">Drucken / Teilen</button><button type="button" data-action="pdf">PDF speichern</button><div id="dailyPrintSettings"><label>Rahmen <select data-menu-setting="frame"><option value="classic">Klassisch · Doppellinie</option><option value="bistro">Bistro · Runde Ecken</option><option value="modern">Modern · Klare Linien</option><option value="plain">Matteo · A4 ohne Rahmen</option></select></label><label>Design <select data-menu-setting="design"><option>Matteo Rot</option><option>Trattoria Grün</option><option>Schwarz-Weiß</option></select></label><label>Schriftart <select data-menu-setting="font"><option>Georgia</option><option>Arial</option><option>Times New Roman</option></select></label></div></div><p id="dailyPrintStatus" role="status">Auf dem iPhone im Teilen-Menü „Drucken“ auswählen.</p><div id="dailyPrintContent"></div>';
+    dailyPrintOverlay.innerHTML='<div id="dailyPrintBar"><button type="button" data-action="back">← Zurück</button><button type="button" data-action="print">Drucken / Teilen</button><button type="button" data-action="pdf">PDF speichern</button><div id="dailyPrintSettings"><label>Rahmen <select data-menu-setting="frame"><option value="classic">Klassisch · Doppellinie</option><option value="bistro">Bistro · Runde Karten (wie Foto)</option><option value="modern">Modern · Klare Linien</option><option value="plain">Matteo · A4 ohne Rahmen</option></select></label><label>Design <select data-menu-setting="design"><option>Matteo Rot</option><option>Trattoria Grün</option><option>Schwarz-Weiß</option></select></label><label>Schriftart <select data-menu-setting="font"><option>Georgia</option><option>Arial</option><option>Times New Roman</option></select></label></div></div><p id="dailyPrintStatus" role="status">Auf dem iPhone im Teilen-Menü „Drucken“ auswählen.</p><div id="dailyPrintContent"></div>';
     document.body.append(dailyPrintOverlay);
     let dailyPrintFile=null,dailyPrintOldOverflow="";
     function closeDailyPrint(){
