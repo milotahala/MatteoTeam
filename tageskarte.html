@@ -58,6 +58,16 @@
       .dailyPaperShort .dailyDishHeading{display:grid;justify-content:center;gap:5px}
       .dailyPaperShort .dailyDishHeading strong{font-size:clamp(20px,4vw,30px)}
       .dailyPaperShort h1,.dailyPaperShort article{break-inside:avoid}
+      .dailyPaper .dailyDishHeading{display:flex;justify-content:space-between;align-items:baseline;gap:12px;text-align:left}
+      .dailyPaper .dailyDishHeading strong{min-width:0;overflow-wrap:anywhere}
+      .dailyPaper .dailyDishHeading .dailyCode{display:inline;font-size:.65em;font-weight:400;white-space:normal}
+      .dailyPaper .dailyDishHeading .dailyDishPrice{font-weight:700;flex-shrink:0;text-align:right}
+      .dailyPaper article.dailyExtra .dailyDishPrice{font-weight:400}
+      .dailyPaperShort article,.dailyPaperShort article:last-child{text-align:left}
+      .dailyPaper .dailyBistroExtra .dailyCode{font-size:.78em;font-weight:400}
+      .dailyPaper .dailyBistroExtra .dailyDishPrice{flex-shrink:0;text-align:right}
+      .dailyPaperAuto .dailyFoot{margin-top:5px}
+
       @media print{.dailyPaperShort{padding:12mm}.dailyPaperShort article,.dailyPaperShort article:last-child{padding:9mm}.dailyPaperShort .dailyDishes{gap:6mm}}
 
     
@@ -101,15 +111,14 @@
           const extra = /^(?:mit\s+)?extra\b/i.test(name);
           const price = /^[0-9]{1,6}([.,][0-9]{1,2})?$/.test(rawPrice) ? dailyMenuPrice.format(Number(String(rawPrice).replace(",", "."))) : rawPrice;
           return `<article${extra ? ' class="dailyExtra"' : ""}>
-            <div class="dailyDishHeading"><strong>${htmlEscape(name)}${frame === "plain" && allergens ? ` <small style="font-weight:400">${htmlEscape(allergens)}</small>` : ""}</strong>${price ? `<span class="dailyDishPrice">${extra ? "+ " : ""}${htmlEscape(frame === "plain" ? String(price).replace(/\s*€$/, "") : price)}</span>` : ""}</div>
+            <div class="dailyDishHeading"><strong>${htmlEscape(name)}${allergens ? ` <small class="dailyCode">${htmlEscape(allergens)}</small>` : ""}</strong>${price ? `<span class="dailyDishPrice">${extra ? "+ " : ""}${htmlEscape(String(price).replace(/\s*€$/, ""))}</span>` : ""}</div>
             ${description ? `<p>${htmlEscape(description)}</p>` : ""}
-            ${allergens && frame !== "plain" ? `<p class="dailyAllergens">Allergene: ${htmlEscape(allergens)}</p>` : ""}
-            ${extras.length?`<div class="dailyBistroExtras">${extras.map(e=>`<div class="dailyBistroExtra"><span>${htmlEscape(e.name)}${e.description?` · ${htmlEscape(e.description)}`:""}${e.allergens?` <small>(${htmlEscape(e.allergens)})</small>`:""}</span><span class="dailyDishPrice">${e.price?"+ "+htmlEscape(dailyMenuExtraPrice(e.price)):""}</span></div>`).join("")}</div>`:""}
+            ${extras.length?`<div class="dailyBistroExtras">${extras.map(e=>`<div class="dailyBistroExtra"><span>${htmlEscape(e.name)}${e.description?` · ${htmlEscape(e.description)}`:""}${e.allergens?` <small class="dailyCode">${htmlEscape(e.allergens)}</small>`:""}</span><span class="dailyDishPrice">${e.price?"+ "+htmlEscape(String(dailyMenuExtraPrice(e.price)).replace(/\s*€$/, "")):""}</span></div>`).join("")}</div>`:""}
           </article>`;
         }).join("");
       return `<div class="dailyPaper${layout}" data-frame="${frame}" style="--ink:${ink};--paper:${paper};--font:'${font}'">
         <header><img class="dailyRestaurantLogo" src="${dailyMenuLogo}" alt="Matteo – Pizzeria Ristorante"><h1>${htmlEscape(menu.title.trim() || "Tageskarte")}</h1></header>
-        <div class="dailyDishes">${dishes}</div>${frame === "plain" ? '<p class="dailyFoot">Alle Preisangaben sind in €</p>' : ""}
+        <div class="dailyDishes">${dishes}</div><p class="dailyFoot">Alle Preisangaben sind in €</p>
       </div>`;
     }
 
