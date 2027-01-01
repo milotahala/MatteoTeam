@@ -2992,6 +2992,16 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       .dailyPaperShort .dailyDishHeading{display:grid;justify-content:center;gap:5px}
       .dailyPaperShort .dailyDishHeading strong{font-size:clamp(20px,4vw,30px)}
       .dailyPaperShort h1,.dailyPaperShort article{break-inside:avoid}
+      .dailyPaper .dailyDishHeading{display:flex;justify-content:space-between;align-items:baseline;gap:12px;text-align:left}
+      .dailyPaper .dailyDishHeading strong{min-width:0;overflow-wrap:anywhere}
+      .dailyPaper .dailyDishHeading .dailyCode{display:inline;font-size:.65em;font-weight:400;white-space:normal}
+      .dailyPaper .dailyDishHeading .dailyDishPrice{font-weight:700;flex-shrink:0;text-align:right}
+      .dailyPaper article.dailyExtra .dailyDishPrice{font-weight:400}
+      .dailyPaperShort article,.dailyPaperShort article:last-child{text-align:left}
+      .dailyPaper .dailyBistroExtra .dailyCode{font-size:.78em;font-weight:400}
+      .dailyPaper .dailyBistroExtra .dailyDishPrice{flex-shrink:0;text-align:right}
+      .dailyPaperAuto .dailyFoot{margin-top:5px}
+
       @media print{.dailyPaperShort{padding:12mm}.dailyPaperShort article,.dailyPaperShort article:last-child{padding:9mm}.dailyPaperShort .dailyDishes{gap:6mm}}
 
     `;
@@ -3047,15 +3057,14 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
           const extra = /^(?:mit\s+)?extra\b/i.test(name);
           const price = /^[0-9]{1,6}([.,][0-9]{1,2})?$/.test(rawPrice) ? dailyMenuPrice.format(Number(String(rawPrice).replace(",", "."))) : rawPrice;
           return `<article${extra ? ' class="dailyExtra"' : ""}>
-            <div class="dailyDishHeading"><strong>${htmlEscape(name)}${frame === "plain" && allergens ? ` <small style="font-weight:400">${htmlEscape(allergens)}</small>` : ""}</strong>${price ? `<span class="dailyDishPrice">${extra ? "+ " : ""}${htmlEscape(frame === "plain" ? String(price).replace(/\s*€$/, "") : price)}</span>` : ""}</div>
+            <div class="dailyDishHeading"><strong>${htmlEscape(name)}${allergens ? ` <small class="dailyCode">${htmlEscape(allergens)}</small>` : ""}</strong>${price ? `<span class="dailyDishPrice">${extra ? "+ " : ""}${htmlEscape(String(price).replace(/\s*€$/, ""))}</span>` : ""}</div>
             ${description ? `<p>${htmlEscape(description)}</p>` : ""}
-            ${allergens && frame !== "plain" ? `<p class="dailyAllergens">Allergene: ${htmlEscape(allergens)}</p>` : ""}
-            ${extras.length?`<div class="dailyBistroExtras">${extras.map(e=>`<div class="dailyBistroExtra"><span>${htmlEscape(e.name)}${e.description?` · ${htmlEscape(e.description)}`:""}${e.allergens?` <small>(${htmlEscape(e.allergens)})</small>`:""}</span><span class="dailyDishPrice">${e.price?"+ "+htmlEscape(dailyMenuExtraPrice(e.price)):""}</span></div>`).join("")}</div>`:""}
+            ${extras.length?`<div class="dailyBistroExtras">${extras.map(e=>`<div class="dailyBistroExtra"><span>${htmlEscape(e.name)}${e.description?` · ${htmlEscape(e.description)}`:""}${e.allergens?` <small class="dailyCode">${htmlEscape(e.allergens)}</small>`:""}</span><span class="dailyDishPrice">${e.price?"+ "+htmlEscape(String(dailyMenuExtraPrice(e.price)).replace(/\s*€$/, "")):""}</span></div>`).join("")}</div>`:""}
           </article>`;
         }).join("");
       return `<div class="dailyPaper${layout}" data-frame="${frame}" style="--ink:${ink};--paper:${paper};--font:'${font}'">
         <header><img class="dailyRestaurantLogo" src="${dailyMenuLogo}" alt="Matteo – Pizzeria Ristorante"><h1>${htmlEscape(menu.title.trim() || "Tageskarte")}</h1></header>
-        <div class="dailyDishes">${dishes}</div>${frame === "plain" ? '<p class="dailyFoot">Alle Preisangaben sind in €</p>' : ""}
+        <div class="dailyDishes">${dishes}</div><p class="dailyFoot">Alle Preisangaben sind in €</p>
       </div>`;
     }
 
@@ -3248,6 +3257,31 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       function fontAt(size,style="normal",color=textColor){
         pdf.setFont(font,style);pdf.setFontSize(size);pdf.setTextColor(color);
       }
+      // Inline allergen codes keep their smaller font and wrap only when needed.
+      function labelMetrics(name,codes,size,small,style,width){
+        fontAt(size,style);
+        const lines=pdf.splitTextToSize(String(name||""),width).map(text=>({text,size,style}));
+        if(codes){
+          const last=lines[lines.length-1];
+          fontAt(size,style);
+          const used=last?pdf.getTextWidth(last.text):0;
+          fontAt(small);
+          const code=String(codes);
+          const codeWidth=pdf.getTextWidth(code);
+          if(last&&used+2+codeWidth<=width){last.code=code;last.codeSize=small;last.codeOffset=used+2;}
+          else for(const text of pdf.splitTextToSize(code,width))lines.push({text,size:small,style:"normal"});
+        }
+        return lines;
+      }
+      function drawLabel(lines,x,y,step){
+        for(const line of lines){
+          fontAt(line.size,line.style);pdf.text(line.text,x,y);
+          if(line.code){fontAt(line.codeSize);pdf.text(line.code,x+line.codeOffset,y);}
+          y+=step;
+        }
+        return y;
+      }
+      const menuPrice=raw=>String(dailyMenuExtraPrice(raw)).replace(/\s*€$/,"");
       function pageHeader(){
         pdf.setFillColor(plain?"#ffffff":paper);pdf.rect(12,12,186,273,"F");
         pdf.setDrawColor(ink);pdf.setLineWidth(.6);
@@ -3267,7 +3301,7 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
       }
       function footer(){
         if(frame==="bistro"){pdf.setDrawColor(ink);pdf.setLineWidth(.9);pdf.roundedRect(12,12,186,Math.min(273,Math.max(78,y-12+4)),7,7);}
-        if(plain){fontAt(9);pdf.text("Alle Preisangaben sind in €",right,279,{align:"right"});}
+        fontAt(9);pdf.text("Alle Preisangaben sind in €",right,279,{align:"right"});
       }
       pageHeader();
 
@@ -3283,22 +3317,18 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
           const nameStep=nameSize*.37,bodyStep=bodySize*.39;
           const pad=(spacious?9:auto?3.5:5)*factor;
           const extra=/^(?:mit\s+)?extra\b/i.test(main.name);
-          fontAt(nameSize,extra?"normal":"bold");
-          const nameLines=pdf.splitTextToSize(main.name,right-left-16);
+          const nameLines=labelMetrics(main.name,main.allergens,nameSize,bodySize*.8,extra?"normal":"bold",right-left-16-30);
+          const price=main.price?(extra?"+ ":"")+menuPrice(main.price):"";
           fontAt(bodySize);
-          const body=[];
-          if(main.price)body.push((extra?"+ ":"")+dailyMenuExtraPrice(main.price));
-          if(main.description)body.push(...pdf.splitTextToSize(main.description,right-left-16));
-          if(main.allergens)body.push(...pdf.splitTextToSize("Allergene: "+main.allergens,right-left-16));
-          const extraLines=[];
-          for(const row of extras){
-            const name=row.name+(row.description?" · "+row.description:"")+(row.allergens?" ("+row.allergens+")":"");
-            const label=name+(row.price?"  + "+dailyMenuExtraPrice(row.price):"");
-            extraLines.push(...pdf.splitTextToSize(label,right-left-16));
-          }
-          const divider=extraLines.length?2:0;
-          const contentHeight=nameLines.length*nameStep+(body.length+extraLines.length)*bodyStep+divider;
-          return {nameSize,bodySize,nameStep,bodyStep,pad,extra,nameLines,body,extraLines,divider,contentHeight,height:contentHeight+2*pad};
+          const body=main.description?pdf.splitTextToSize(main.description,right-left-16):[];
+          const extraRows=extras.map(row=>({
+            label:labelMetrics(row.name+(row.description?" · "+row.description:""),row.allergens,bodySize,bodySize*.8,"normal",right-left-16-30),
+            price:row.price?"+ "+menuPrice(row.price):""
+          }));
+          const divider=extraRows.length?2:0;
+          const extraCount=extraRows.reduce((n,r)=>n+r.label.length,0);
+          const contentHeight=nameLines.length*nameStep+(body.length+extraCount)*bodyStep+divider;
+          return {nameSize,bodySize,nameStep,bodyStep,pad,extra,nameLines,price,body,extraRows,divider,contentHeight,height:contentHeight+2*pad};
         }
         let factor=1;
         let cards=groups.map(group=>metrics(group,factor));
@@ -3317,13 +3347,17 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
           const top=y;
           pdf.setDrawColor(ink);pdf.setLineWidth(.45);pdf.roundedRect(left,top,right-left,height,4.5,4.5);
           let cursor=top+(height-card.contentHeight)/2+card.nameStep*.73;
-          fontAt(card.nameSize,card.extra?"normal":"bold");
-          for(const line of card.nameLines){pdf.text(line,center,cursor,{align:"center"});cursor+=card.nameStep;}
+          const lx=left+8,rx=right-8;
+          if(card.price){fontAt(card.nameSize,card.extra?"normal":"bold");pdf.text(card.price,rx,cursor,{align:"right"});}
+          cursor=drawLabel(card.nameLines,lx,cursor,card.nameStep);
           fontAt(card.bodySize);
-          for(const line of card.body){pdf.text(line,center,cursor,{align:"center"});cursor+=card.bodyStep;}
-          if(card.extraLines.length){
+          for(const line of card.body){pdf.text(line,lx,cursor);cursor+=card.bodyStep;}
+          if(card.extraRows.length){
             cursor+=card.divider;
-            for(const line of card.extraLines){pdf.text(line,center,cursor,{align:"center"});cursor+=card.bodyStep;}
+            for(const row of card.extraRows){
+              if(row.price){fontAt(card.bodySize);pdf.text(row.price,rx,cursor,{align:"right"});}
+              cursor=drawLabel(row.label,lx,cursor,card.bodyStep);
+            }
           }
           y=top+height+gap;
         }
@@ -3334,25 +3368,19 @@ body:has(#appShell:not(.hidden)){background:#34383e;color:#f5f5f6}
         const extra=/^(?:mit\s+)?extra\b/i.test(row.name);
         const priceRaw=String(row.price||"");
         const price=/^[0-9]{1,6}([.,][0-9]{1,2})?$/.test(priceRaw)?dailyMenuPrice.format(Number(priceRaw.replace(",","."))):priceRaw;
-        const priceText=price?(extra?"+ ":"")+(plain?String(price).replace(/\s*€$/,""):price):"";
+        const priceText=price?(extra?"+ ":"")+String(price).replace(/\s*€$/,""):"";
 
-        const x=left+(extra?4:0);
+        const x=left+(extra?4:0)+(short?5:0),priceX=right-(short?5:0);
         const size=extra?13:15;
-        fontAt(size,extra?"normal":"bold");
-        const label=plain&&row.allergens?row.name+"  "+row.allergens:row.name;
-        const lines=pdf.splitTextToSize(label,short?right-left-12:right-x-32);
+        const lines=labelMetrics(row.name,row.allergens,size,9,extra?"normal":"bold",priceX-x-30);
         fontAt(11);
-        const description=row.description?pdf.splitTextToSize(row.description,right-x-4):[];
-        const allergen=!plain&&row.allergens?pdf.splitTextToSize("Allergene: "+row.allergens,right-x-4):[];
-        const height=lines.length*6+description.length*5+allergen.length*5+(short?25:extra?6:11);
+        const description=row.description?pdf.splitTextToSize(row.description,priceX-x-4):[];
+        const height=lines.length*6+description.length*5+(short?20:extra?6:11);
         if(y+height>bottom){footer();pdf.addPage();pageHeader();}
         const top=y-5;
-        fontAt(size,extra?"normal":"bold");
-        if(short){pdf.text(lines,center,y,{align:"center"});}else{pdf.text(lines,x,y);fontAt(size);if(priceText)pdf.text(priceText,right,y,{align:"right"});}
-        y+=lines.length*6;
-        if(short&&priceText){fontAt(size);pdf.text(priceText,center,y,{align:"center"});y+=7;}
-        if(description.length){fontAt(11);pdf.text(description,short?center:x,y,short?{align:"center"}:{});y+=description.length*5;}
-        if(allergen.length){fontAt(11);pdf.text(allergen,short?center:x,y,short?{align:"center"}:{});y+=allergen.length*5;}
+        if(priceText){fontAt(size,extra?"normal":"bold");pdf.text(priceText,priceX,y,{align:"right"});}
+        y=drawLabel(lines,x,y,6);
+        if(description.length){fontAt(11);pdf.text(description,x,y);y+=description.length*5;}
         if(short){pdf.setDrawColor(ink);pdf.setLineWidth(.35);pdf.rect(left,top,right-left,y-top+2);y+=14;}
         else if(!plain){pdf.setDrawColor(ink);pdf.setLineWidth(.25);pdf.line(left,y,right,y);y+=8;}
         else y+=extra?5:10;
